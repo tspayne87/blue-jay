@@ -1,3 +1,6 @@
+# Important
+Agent should never leave the root folder of this project, if it needs to create files for temp purpose use the temp folder in this location.
+
 # Main Purpose
 This project is a framework for adding an ECS, Entity Component System, into MonoGame for use when creating games.
 
