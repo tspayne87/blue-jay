@@ -1,0 +1,2 @@
+# BlueJay LDtk
+This project is meant to integrate with the LDtk editor, the main purpose of this project is to be a mirror to how LDtk creates its elements but make it easier to traverse down the JSON object.

@@ -1,0 +1,5 @@
+# Main Purpose
+This project is a framework for adding an ECS, Entity Component System, into MonoGame for use when creating games.
+
+## Structure
+Since this is a framework project all the NuGet packages exist in the lib folder, also refer to the architecture folder when determining how each of the projects should be handled.  Anything outside of the lib folder is for testing purpose for either unit testing or for building a common game project to test various feature in a real Monogame run.

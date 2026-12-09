@@ -1,0 +1,2 @@
+# BlueJay Core
+This project is meant to be a collection of helper classes and wrapper classes to make it easier for BlueJay to unit test itself as well as give some common extension methods to help with interacting with those monogame classes.

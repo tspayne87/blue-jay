@@ -1,0 +1,2 @@
+# BlueJay LDtk Pipeline
+This project is mainly used to integrate with the Monogame content pipeline and give it the ability to read and load an LDtk file, into memory for use to create entities from the data.
