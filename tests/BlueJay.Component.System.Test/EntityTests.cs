@@ -20,7 +20,7 @@ namespace BlueJay.Component.System.Test
     public void AddAddon()
     {
       var vector = new Vector2(15, 10);
-      var layers = new Mock<Layers>();
+      var layers = new Mock<ILayers>();
       var layer = new Mock<ILayer>();
       var events = new Mock<IEventQueue>();
 
@@ -179,6 +179,67 @@ namespace BlueJay.Component.System.Test
       Assert.True(entity.TryGetAddon<PositionAddon>(out var pa));
       Assert.Equal(vector, pa.Position);
       Assert.False(entity.TryGetAddon<DebugAddon>(out var da));
+    }
+
+    [Fact]
+    public void AddonsArePassedByValue()
+    {
+      var events = new Mock<IEventQueue>();
+      var entity = new Entity(events.Object);
+      var start = new Vector2(1, 1);
+
+      var original = new PositionAddon(start);
+      Assert.True(entity.Add(original));
+
+      // Changing the struct that was added does not change the entity
+      original.Position = new Vector2(9, 9);
+      Assert.Equal(start, entity.GetAddon<PositionAddon>().Position);
+
+      // Changing a fetched addon without calling update does not change the entity
+      var fetched = entity.GetAddon<PositionAddon>();
+      fetched.Position = new Vector2(2, 2);
+      Assert.Equal(start, entity.GetAddon<PositionAddon>().Position);
+
+      Assert.True(entity.TryGetAddon<PositionAddon>(out var tried));
+      tried.Position = new Vector2(3, 3);
+      Assert.Equal(start, entity.GetAddon<PositionAddon>().Position);
+
+      // Only an explicit update changes the entity
+      Assert.True(entity.Update(fetched));
+      Assert.Equal(new Vector2(2, 2), entity.GetAddon<PositionAddon>().Position);
+
+      // Changing the struct after update does not leak into the entity either
+      fetched.Position = new Vector2(4, 4);
+      Assert.Equal(new Vector2(2, 2), entity.GetAddon<PositionAddon>().Position);
+    }
+
+    [Fact]
+    public void AddonsHandedOutAreSnapshots()
+    {
+      var updateEvents = new List<UpdateAddonEvent>();
+      var removeEvents = new List<RemoveAddonEvent>();
+      var events = new Mock<IEventQueue>();
+      events.Setup(x => x.DispatchEvent(It.IsAny<UpdateAddonEvent>(), It.IsAny<object?>()))
+        .Callback<UpdateAddonEvent, object?>((evt, _) => updateEvents.Add(evt));
+      events.Setup(x => x.DispatchEvent(It.IsAny<RemoveAddonEvent>(), It.IsAny<object?>()))
+        .Callback<RemoveAddonEvent, object?>((evt, _) => removeEvents.Add(evt));
+
+      var entity = new Entity(events.Object);
+      entity.Add(new PositionAddon(new Vector2(1, 1)));
+
+      // Addons from GetAddons do not follow later updates
+      var listed = entity.GetAddons(KeyHelper.Create<PositionAddon>()).Single();
+      entity.Update(new PositionAddon(new Vector2(2, 2)));
+      Assert.Equal(new Vector2(1, 1), ((PositionAddon)listed).Position);
+
+      // Queued update events keep the value they were sent with
+      entity.Update(new PositionAddon(new Vector2(3, 3)));
+      Assert.Equal(new Vector2(2, 2), ((PositionAddon)updateEvents[0].Addon).Position);
+      Assert.Equal(new Vector2(3, 3), ((PositionAddon)updateEvents[1].Addon).Position);
+
+      // Remove events carry the last value
+      entity.Remove<PositionAddon>();
+      Assert.Equal(new Vector2(3, 3), ((PositionAddon)removeEvents.Single().Addon).Position);
     }
 
     [Fact]

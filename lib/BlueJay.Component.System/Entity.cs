@@ -1,16 +1,43 @@
 ﻿using BlueJay.Component.System.Interfaces;
 using BlueJay.Component.System.Events;
 using BlueJay.Events.Interfaces;
-using System.Numerics;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueJay.Component.System
 {
   /// <summary>
   /// The basic building block for the component system that determines the objects in the game
   /// </summary>
+  /// <remarks>
+  /// Addons are passed by value, every getter returns a copy and the stored value only changes through
+  /// <see cref="Update{T}(T)"/> / <see cref="Upsert{T}(T)"/>. The storage slots are never handed out of the entity.
+  /// </remarks>
   public class Entity : IEntity
   {
+    /// <summary>
+    /// Storage slot for a single addon, kept private so no caller can hold a reference to the stored value
+    /// </summary>
+    private abstract class AddonSlot
+    {
+      /// <summary>
+      /// Boxes a copy of the stored value, used when an <see cref="IAddon"/> has to leave the entity
+      /// </summary>
+      public abstract IAddon Copy();
+    }
+
+    /// <summary>
+    /// Typed storage slot so reads and updates do not need to box
+    /// </summary>
+    /// <typeparam name="T">The addon type</typeparam>
+    private sealed class AddonSlot<T> : AddonSlot
+      where T : struct, IAddon
+    {
+      public T Value;
+
+      public AddonSlot(T value) => Value = value;
+
+      public override IAddon Copy() => Value;
+    }
+
     /// <summary>
     /// The event queue
     /// </summary>
@@ -19,7 +46,7 @@ namespace BlueJay.Component.System
     /// <summary>
     /// The list of addons that are bound to this entity
     /// </summary>
-    private IAddon[] _addons;
+    private AddonSlot[] _addons;
 
     /// <summary>
     /// The list of addon keys meant to be a quick lookup for the addons
@@ -63,13 +90,14 @@ namespace BlueJay.Component.System
     public bool Add<T>(T addon)
       where T : struct, IAddon
     {
-      if ((KeyHelper.Create<T>() & _addonsId) == AddonKey.None)
+      var key = KeyHelper.Create<T>();
+      if (!_addonsId.ContainsAny(key))
       {
         Array.Resize(ref _addons, _addons.Length + 1);
         Array.Resize(ref _addonKeys, _addonKeys.Length + 1);
-        _addons[_addons.Length - 1] = addon;
-        _addonKeys[_addons.Length - 1] = KeyHelper.Create(addon.GetType());
-        _addonsId |= _addonKeys[_addons.Length - 1];
+        _addons[_addons.Length - 1] = new AddonSlot<T>(addon);
+        _addonKeys[_addons.Length - 1] = key;
+        _addonsId |= key;
 
         _eventQueue.DispatchEvent(new AddAddonEvent(addon), this);
         return true;
@@ -85,11 +113,10 @@ namespace BlueJay.Component.System
     public bool Remove<T>()
       where T : struct, IAddon
     {
-      var key = KeyHelper.Create<T>();
-      var index = Array.IndexOf(_addonKeys, key);
+      var index = IndexOf<T>();
       if (index != -1)
       {
-        var addon = _addons[index];
+        var addon = _addons[index].Copy();
         for (var i = index + 1; i < _addons.Length; ++i)
         {
           _addons[i - 1] = _addons[i];
@@ -97,7 +124,11 @@ namespace BlueJay.Component.System
         }
         Array.Resize(ref _addons, _addons.Length - 1);
         Array.Resize(ref _addonKeys, _addonKeys.Length - 1);
-        _addonsId = KeyHelper.Create(_addons.Select(x => x.GetType()).ToArray());
+
+        _addonsId = AddonKey.None;
+        for (var i = 0; i < _addonKeys.Length; ++i)
+          _addonsId |= _addonKeys[i];
+
         _eventQueue.DispatchEvent(new RemoveAddonEvent(addon), this);
         return true;
       }
@@ -108,11 +139,11 @@ namespace BlueJay.Component.System
     public bool Update<T>(T addon)
       where T : struct, IAddon
     {
-      var key = KeyHelper.Create<T>();
-      var index = Array.IndexOf(_addonKeys, key);
+      var index = IndexOf<T>();
       if (index != -1)
       {
-        _addons[index] = addon;
+        // Copy the value into the slot, the caller's struct stays independent from the stored one
+        ((AddonSlot<T>)_addons[index]).Value = addon;
         _eventQueue.DispatchEvent(new UpdateAddonEvent(addon), this);
         return true;
       }
@@ -133,20 +164,16 @@ namespace BlueJay.Component.System
 
     #region Getter Methods
     /// <inheritdoc />
-    public bool MatchKey(AddonKey key)
-    {
-      return (_addonsId & key) == key;
-    }
+    public bool MatchKey(AddonKey key) => _addonsId.ContainsAll(key);
 
     /// <inheritdoc />
     public IEnumerable<IAddon> GetAddons(AddonKey key)
     {
-      foreach (var addon in _addons)
+      for (var i = 0; i < _addons.Length; ++i)
       {
-        var addonKey = KeyHelper.Create(addon.GetType());
-        if ((key & addonKey) == addonKey)
+        if (key.ContainsAll(_addonKeys[i]))
         {
-          yield return addon;
+          yield return _addons[i].Copy();
         }
       }
     }
@@ -155,28 +182,37 @@ namespace BlueJay.Component.System
     public T GetAddon<T>()
       where T : struct, IAddon
     {
-      var identifier = KeyHelper.Create<T>();
-      for (var i = 0; i < _addons.Length; ++i)
-      {
-        if (KeyHelper.Create(_addons[i].GetType()) == identifier)
-        {
-          return (T)_addons[i];
-        }
-      }
-      return default;
+      var index = IndexOf<T>();
+      return index == -1 ? default : ((AddonSlot<T>)_addons[index]).Value;
     }
 
     /// <inheritdoc />
     public bool TryGetAddon<T>(out T addon)
       where T : struct, IAddon
     {
-      addon = default;
-      if (Contains<T>())
+      var index = IndexOf<T>();
+      if (index == -1)
       {
-        addon = GetAddon<T>();
-        return true;
+        addon = default;
+        return false;
       }
-      return false;
+      addon = ((AddonSlot<T>)_addons[index]).Value;
+      return true;
+    }
+
+    /// <summary>
+    /// Finds the slot for an addon type, the type check on the slot does not allocate
+    /// </summary>
+    /// <typeparam name="T">The addon type we are looking for</typeparam>
+    /// <returns>The index of the addon or -1 if it does not exist</returns>
+    private int IndexOf<T>()
+      where T : struct, IAddon
+    {
+      var addons = _addons;
+      for (var i = 0; i < addons.Length; ++i)
+        if (addons[i] is AddonSlot<T>)
+          return i;
+      return -1;
     }
     #endregion
 
