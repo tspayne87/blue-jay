@@ -3,7 +3,7 @@ using BlueJay.Component.System.Interfaces;
 
 namespace BlueJay.Component.System;
 
-internal class Query : IEnumerable<IEntity>, IQuery
+internal class Query : IQuery
 {
   /// <summary>
   /// The internal collection of entities
@@ -16,19 +16,29 @@ internal class Query : IEnumerable<IEntity>, IQuery
   private readonly AddonKey _key;
 
   /// <summary>
-  /// The layers we are filtering on
+  /// The layers we are filtering on, empty means every layer
   /// </summary>
-  private readonly List<string>? _filterOnLayers;
+  private readonly string[] _filterOnLayers;
 
   /// <summary>
   /// The layers we are excluding
   /// </summary>
-  private readonly List<string>? _layersToExclude;
+  private readonly string[] _layersToExclude;
 
   /// <summary>
   /// Whether to include inactive entities in the query
   /// </summary>
   private readonly bool _includeInactive;
+
+  /// <summary>
+  /// The layers this query walks, resolved once per change to the layer collection
+  /// </summary>
+  private Layer[] _resolvedLayers = [];
+
+  /// <summary>
+  /// The layer collection version the resolved layers were built from
+  /// </summary>
+  private int _resolvedVersion = -1;
 
   /// <summary>
   /// Constructor to build out the query
@@ -37,45 +47,62 @@ internal class Query : IEnumerable<IEntity>, IQuery
   /// <param name="key">The key we are looking for in the entities</param>
   /// <param name="filterOnLayers">The layers we are filtering on</param>
   /// <param name="layersToExclude">The layers we are excluding</param>
-  public Query(ILayers layers, AddonKey key, List<string>? filterOnLayers = null, List<string>? layersToExclude = null, bool includeInactive = false)
+  /// <param name="includeInactive">Whether to include inactive entities in the query</param>
+  public Query(ILayers layers, AddonKey key, string[]? filterOnLayers = null, string[]? layersToExclude = null, bool includeInactive = false)
   {
     _layers = layers;
     _key = key;
-    _filterOnLayers = filterOnLayers;
-    _layersToExclude = layersToExclude;
+    _filterOnLayers = filterOnLayers ?? [];
+    _layersToExclude = layersToExclude ?? [];
     _includeInactive = includeInactive;
   }
 
   /// <inheritdoc />
-  public IEnumerator<IEntity> GetEnumerator()
-  {
-    return new QueryEnumerator(_layers, _key, _filterOnLayers, _layersToExclude, _includeInactive);
-  }
+  public QueryEnumerator GetEnumerator() => new QueryEnumerator(ResolveLayers(), _key, _includeInactive);
+
+  /// <inheritdoc />
+  IEnumerator<IEntity> IEnumerable<IEntity>.GetEnumerator() => GetEnumerator();
+
+  /// <inheritdoc />
+  IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
   /// <inheritdoc />
   public IQuery WhereLayer(params string[] layers)
-  {
-    var filterOnLayers = layers.ToList().Concat(_filterOnLayers ?? new List<string>()).ToList();
-    return new Query(_layers, _key, filterOnLayers, _layersToExclude, _includeInactive);
-  }
+    => new Query(_layers, _key, [.. layers, .. _filterOnLayers], _layersToExclude, _includeInactive);
 
   /// <inheritdoc />
   public IQuery ExcludeLayer(params string[] layers)
-  {
-    var layersToExclude = layers.ToList().Concat(_layersToExclude ?? new List<string>()).ToList();
-    return new Query(_layers, _key, _filterOnLayers, layersToExclude, _includeInactive);
-  }
+    => new Query(_layers, _key, _filterOnLayers, [.. layers, .. _layersToExclude], _includeInactive);
 
   /// <inheritdoc />
   public IQuery IncludeInactive()
-  {
-    return new Query(_layers, _key, _filterOnLayers, _layersToExclude, true);
-  }
+    => new Query(_layers, _key, _filterOnLayers, _layersToExclude, true);
 
-  /// <inheritdoc />
-  IEnumerator IEnumerable.GetEnumerator()
+  /// <summary>
+  /// Gets the layers this query should walk, only rebuilding them when a layer has been added
+  /// </summary>
+  /// <returns>The filtered layers ordered by weight</returns>
+  private Layer[] ResolveLayers()
   {
-    return GetEnumerator();
+    var version = _layers.Version;
+    if (version == _resolvedVersion)
+      return _resolvedLayers;
+
+    var ordered = _layers.Ordered ?? [];
+    if (_filterOnLayers.Length == 0 && _layersToExclude.Length == 0)
+    {
+      // No filters, share the collection's array instead of copying it
+      _resolvedLayers = ordered;
+    }
+    else
+    {
+      _resolvedLayers = ordered
+        .Where(x => _filterOnLayers.Length == 0 || Array.IndexOf(_filterOnLayers, x.Id) >= 0)
+        .Where(x => Array.IndexOf(_layersToExclude, x.Id) < 0)
+        .ToArray();
+    }
+    _resolvedVersion = version;
+    return _resolvedLayers;
   }
 }
 

@@ -41,5 +41,15 @@
     /// Clear all layers from the collection
     /// </summary>
     void Clear();
+
+    /// <summary>
+    /// Incremented whenever the set of layers changes so queries know to re-resolve their layers
+    /// </summary>
+    int Version { get; }
+
+    /// <summary>
+    /// The layers ordered by their weight
+    /// </summary>
+    Layer[] Ordered { get; }
   }
 }

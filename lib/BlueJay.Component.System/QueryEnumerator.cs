@@ -4,14 +4,18 @@ using BlueJay.Component.System.Interfaces;
 namespace BlueJay.Component.System;
 
 /// <summary>
-/// Enumerator to go through the entities in the layer collection based on the key given
+/// Enumerator to go through the entities in the layer collection based on the key given.
 /// </summary>
-internal class QueryEnumerator : IEnumerator<IEntity>
+/// <remarks>
+/// This is a struct so that <c>foreach</c> over an <see cref="IQuery"/> does not allocate. Using it through
+/// <see cref="IEnumerable{T}"/> (LINQ) boxes a copy, which still works but allocates once per enumeration.
+/// </remarks>
+public struct QueryEnumerator : IEnumerator<IEntity>
 {
   /// <summary>
-  /// The internal collection of entities
+  /// The layers we are walking, already filtered and ordered by weight
   /// </summary>
-  private readonly ILayers _layers;
+  private readonly Layer[] _layers;
 
   /// <summary>
   /// The key we are looking for in the entities
@@ -19,14 +23,9 @@ internal class QueryEnumerator : IEnumerator<IEntity>
   private readonly AddonKey _key;
 
   /// <summary>
-  /// The current layers we are looking at
+  /// Whether to include inactive entities in the query
   /// </summary>
-  private List<string> _currentLayers;
-
-  /// <summary>
-  /// The current index of the enumerator
-  /// </summary>
-  private int _index;
+  private readonly bool _includeInactive;
 
   /// <summary>
   /// The current layer we are looking at
@@ -34,75 +33,74 @@ internal class QueryEnumerator : IEnumerator<IEntity>
   private int _layerIndex;
 
   /// <summary>
-  /// Whether to include inactive entities in the query
+  /// The current index of the entity in the layer
   /// </summary>
-  private bool _includeInactive;
+  private int _index;
+
+  /// <summary>
+  /// The current entity
+  /// </summary>
+  private IEntity? _current;
 
   /// <summary>
   /// Constructor to build out the enumerator
   /// </summary>
-  /// <param name="layers">The internal collection of entities</param>
+  /// <param name="layers">The layers to walk, already filtered and ordered</param>
   /// <param name="key">The key we are looking for in the entities</param>
-  /// <param name="filterOnLayers">The layers we are filtering on</param>
-  /// <param name="layersToExclude">The layers we are excluding</param>
   /// <param name="includeInactive">Whether to include inactive entities in the query</param>
-  public QueryEnumerator(ILayers layers, AddonKey key, List<string>? filterOnLayers, List<string>? layersToExclude, bool includeInactive)
+  internal QueryEnumerator(Layer[] layers, AddonKey key, bool includeInactive)
   {
     _layers = layers;
     _key = key;
     _includeInactive = includeInactive;
-    _index = -1;
     _layerIndex = 0;
-    _currentLayers = layers
-      .Where(x => filterOnLayers == null || filterOnLayers.Count == 0 || filterOnLayers.Contains(x.Id))
-      .Where(x => layersToExclude == null || !layersToExclude.Contains(x.Id))
-      .OrderBy(x => x.Weight)
-      .Select(x => x.Id)
-      .ToList();
+    _index = -1;
+    _current = null;
   }
 
   /// <inheritdoc />
   public bool MoveNext()
   {
-    if (_currentLayers.Count == 0)
+    var layers = _layers;
+    if (layers == null)
       return false;
 
-    while (true)
+    while (_layerIndex < layers.Length)
     {
-      ++_index; // Move to the next entity
-
-      // Short circuit if we have gone through all the entities in the layer
-      if (_layers[_currentLayers[_layerIndex]]!.Count <= _index)
+      var layer = layers[_layerIndex];
+      // Read the size each step so entities removed while iterating are handled like the previous list indexing
+      while (++_index < layer.Size)
       {
-        _index = 0; // Reset the index to the first entity
-        ++_layerIndex; // Move to the next layer
+        var entity = layer.Items[_index];
+        if ((_includeInactive || entity.Active) && entity.MatchKey(_key))
+        {
+          _current = entity;
+          return true;
+        }
       }
 
-      // Short circuit if we have gone through all the layers
-      if (_currentLayers.Count <= _layerIndex)
-        return false;
-
-      // If we found a match we break out of the loop, and return true
-      var layer = _layers[_currentLayers[_layerIndex]]!;
-      if (layer.Count > 0 && (_includeInactive || layer[_index]!.Active) && layer[_index]!.MatchKey(_key))
-        return true;
+      ++_layerIndex;
+      _index = -1;
     }
+
+    _current = null;
+    return false;
   }
 
   /// <inheritdoc />
   public void Reset()
   {
-    _currentLayers = _layers.OrderBy(x => x.Weight).Select(x => x.Id).ToList();
     _layerIndex = 0;
     _index = -1;
+    _current = null;
   }
 
   /// <inheritdoc />
-  public IEntity Current => _layers[_currentLayers[_layerIndex]]![_index]!;
+  public readonly IEntity Current => _current!;
 
   /// <inheritdoc />
-  object IEnumerator.Current => Current;
+  readonly object IEnumerator.Current => Current;
 
   /// <inheritdoc />
-  public void Dispose() { }
+  public readonly void Dispose() { }
 }

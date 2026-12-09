@@ -15,20 +15,26 @@ namespace BlueJay.Component.System
     private readonly IServiceProvider _provider;
 
     /// <summary>
-    /// The internal layer collection we are working with
+    /// Lookup of layers by their id
     /// </summary>
-    private List<ILayer> _collection;
+    private readonly Dictionary<string, Layer> _lookup;
 
     /// <summary>
-    /// The current size of the collection
+    /// The layers ordered by weight, rebuilt only when a layer is added
     /// </summary>
-    private int _size;
+    private Layer[] _ordered;
 
     /// <inheritdoc />
-    public int Count => _size;
+    public int Count => _ordered.Length;
 
     /// <inheritdoc />
-    public ILayer? this[string id] => _collection.FirstOrDefault(x => x.Id == id);
+    public int Version { get; private set; }
+
+    /// <inheritdoc />
+    public Layer[] Ordered => _ordered;
+
+    /// <inheritdoc />
+    public ILayer? this[string id] => _lookup.TryGetValue(id, out var layer) ? layer : null;
 
     /// <summary>
     /// Constructor meant to inject various services into this collection
@@ -37,18 +43,15 @@ namespace BlueJay.Component.System
     public Layers(IServiceProvider provider)
     {
       _provider = provider;
-      _collection = [];
+      _lookup = new Dictionary<string, Layer>();
+      _ordered = [];
     }
 
     /// <inheritdoc />
     public void Add(IEntity entity, string layer = "", int weight = 0)
     {
-      var item = this[layer];
-      if (item == null)
-      {
-        item = ActivatorUtilities.CreateInstance<Layer>(_provider, [layer, weight]);
-        Add(item);
-      }
+      if (!_lookup.TryGetValue(layer, out var item))
+        item = Add(ActivatorUtilities.CreateInstance<Layer>(_provider, [layer, weight]));
       item.Add(entity);
     }
 
@@ -62,30 +65,38 @@ namespace BlueJay.Component.System
     /// <inheritdoc />
     public void Remove(IEntity entity)
     {
-      if (Contains(entity.Layer))
-        this[entity.Layer]?.Remove(entity);
+      if (_lookup.TryGetValue(entity.Layer, out var layer))
+        layer.Remove(entity);
     }
 
     /// <inheritdoc />
     public void Clear()
     {
-      for (var i = 0; i < _size; i++)
-        _collection[i]?.Clear();
+      for (var i = 0; i < _ordered.Length; i++)
+        _ordered[i].Clear();
     }
 
     /// <inheritdoc />
-    public bool Contains(string layer) => _collection.Any(x => x?.Id == layer);
+    public bool Contains(string layer) => _lookup.ContainsKey(layer);
 
     /// <inheritdoc />
-    public IEnumerator<ILayer> GetEnumerator() => _collection.GetEnumerator();
+    public IEnumerator<ILayer> GetEnumerator() => ((IEnumerable<ILayer>)_ordered).GetEnumerator();
 
     /// <inheritdoc />
-    IEnumerator IEnumerable.GetEnumerator() => _collection.GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => _ordered.GetEnumerator();
 
     /// <summary>
     /// Method to add a layer to the collection
     /// </summary>
     /// <param name="item">The current item that is being added to the collection</param>
-    private void Add(ILayer item) => _collection.Add(item);
+    /// <returns>The layer that was added</returns>
+    private Layer Add(Layer item)
+    {
+      _lookup.Add(item.Id, item);
+      // OrderBy is stable so layers with the same weight keep their insertion order
+      _ordered = _ordered.Append(item).OrderBy(x => x.Weight).ToArray();
+      ++Version;
+      return item;
+    }
   }
 }

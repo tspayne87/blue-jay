@@ -1,6 +1,5 @@
 ﻿using BlueJay.Component.System.Interfaces;
 using System.Collections;
-using System.Runtime.InteropServices;
 
 namespace BlueJay.Component.System
 {
@@ -10,9 +9,20 @@ namespace BlueJay.Component.System
   internal class Layer : ILayer
   {
     /// <summary>
-    /// The current collection of entities in the system
+    /// Comparer used to sort entities by weight, cached so sorting does not allocate a delegate
     /// </summary>
-    private List<IEntity> _collection;
+    private static readonly Comparer<IEntity> _weightComparer = Comparer<IEntity>.Create((x, y) => x.Weight.CompareTo(y.Weight));
+
+    /// <summary>
+    /// The current entities in the layer, only the first <see cref="Count"/> slots are used.
+    /// Exposed internally so the query enumerator can walk it without interface calls.
+    /// </summary>
+    internal IEntity[] Items;
+
+    /// <summary>
+    /// The number of entities in the layer
+    /// </summary>
+    internal int Size;
 
     /// <inheritdoc />
     public string Id { get; private set; }
@@ -21,10 +31,18 @@ namespace BlueJay.Component.System
     public int Weight { get; private set; }
 
     /// <inheritdoc />
-    public int Count => _collection.Count;
+    public int Count => Size;
 
     /// <inheritdoc />
-    public IEntity this[int index] => _collection[index];
+    public IEntity this[int index]
+    {
+      get
+      {
+        if ((uint)index >= (uint)Size)
+          throw new ArgumentOutOfRangeException(nameof(index));
+        return Items[index];
+      }
+    }
 
     /// <summary>
     /// Constructor to build out the layer
@@ -35,33 +53,48 @@ namespace BlueJay.Component.System
     {
       Id = id;
       Weight = weight;
-
-      _collection = new List<IEntity>();
+      Items = [];
     }
 
     /// <inheritdoc />
     public void Add(IEntity item)
     {
-      _collection.Add(item);
+      if (Size == Items.Length)
+        Array.Resize(ref Items, Items.Length == 0 ? 4 : Items.Length * 2);
+      Items[Size++] = item;
     }
 
     /// <inheritdoc />
-    public void Remove(IEntity item) => _collection.Remove(item);
-
-    /// <inheritdoc />
-    public void Clear() => _collection.Clear();
-
-    /// <inheritdoc />
-    public IEnumerator<IEntity> GetEnumerator() => _collection.GetEnumerator();
-
-    /// <inheritdoc />
-    IEnumerator IEnumerable.GetEnumerator() => _collection.GetEnumerator();
-
-    /// <inheritdoc />
-    public void UpdateSort()
+    public void Remove(IEntity item)
     {
-      _collection
-        .Sort((x, y) => x.Weight.CompareTo(y.Weight));
+      var index = Array.IndexOf(Items, item, 0, Size);
+      if (index < 0)
+        return;
+
+      --Size;
+      if (index < Size)
+        Array.Copy(Items, index + 1, Items, index, Size - index);
+      Items[Size] = null!; // Release the reference so it can be collected
     }
+
+    /// <inheritdoc />
+    public void Clear()
+    {
+      Array.Clear(Items, 0, Size);
+      Size = 0;
+    }
+
+    /// <inheritdoc />
+    public IEnumerator<IEntity> GetEnumerator()
+    {
+      for (var i = 0; i < Size; ++i)
+        yield return Items[i];
+    }
+
+    /// <inheritdoc />
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    /// <inheritdoc />
+    public void UpdateSort() => Array.Sort(Items, 0, Size, _weightComparer);
   }
 }

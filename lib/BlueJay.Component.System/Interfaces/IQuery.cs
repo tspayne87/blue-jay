@@ -3,6 +3,12 @@ namespace BlueJay.Component.System.Interfaces;
 public interface IQuery : IEnumerable<IEntity>
 {
   /// <summary>
+  /// Gets an allocation free enumerator for the entities matching this query, <c>foreach</c> binds to this
+  /// </summary>
+  /// <returns>Will return a struct enumerator over the matching entities</returns>
+  public new QueryEnumerator GetEnumerator();
+
+  /// <summary>
   /// Will filter the query to only include entities that have on a specific layer
   /// </summary>
   /// <param name="layers">The current layers we want to include when finding entities</param>
