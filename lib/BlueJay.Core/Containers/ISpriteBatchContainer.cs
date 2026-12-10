@@ -125,7 +125,7 @@ namespace BlueJay.Core.Containers
     /// <param name="origin">The origin to use for the rotation</param>
     /// <param name="effects">The effect that should be used on the sprite being drawn</param>
     /// <param name="layerDepth">A depth of the layer of this sprite</param>
-    void DrawFrame(ITexture2DContainer texture, Vector2 position, int rows, int columns, int frame, Color? color = null, float rotation = 0f, Vector2? origin = null, SpriteEffects effects = SpriteEffects.None, float layerDepth = 1f);
+    void DrawFrame(ITexture2DContainer texture, Vector2 position, int rows, int columns, int frame, Color? color = null, float rotation = 0f, Vector2? origin = null, SpriteEffects effects = SpriteEffects.None, float layerDepth = 0f);
 
     /// <summary>
     /// Method is meant to draw a frame on a sprite sheet
@@ -141,7 +141,7 @@ namespace BlueJay.Core.Containers
     /// <param name="origin">The origin to use for the rotation</param>
     /// <param name="effects">The effect that should be used on the sprite being drawn</param>
     /// <param name="layerDepth">A depth of the layer of this sprite</param>
-    void DrawFrame(ITexture2DContainer texture, Rectangle destinationRectangle, int rows, int columns, int frame, Color? color = null, float rotation = 0f, Vector2? origin = null, SpriteEffects effects = SpriteEffects.None, float layerDepth = 1f);
+    void DrawFrame(ITexture2DContainer texture, Rectangle destinationRectangle, int rows, int columns, int frame, Color? color = null, float rotation = 0f, Vector2? origin = null, SpriteEffects effects = SpriteEffects.None, float layerDepth = 0f);
 
     /// <summary>
     /// Method is meant to draw a rectangle to the screen

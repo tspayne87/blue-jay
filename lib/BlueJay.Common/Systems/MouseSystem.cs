@@ -1,4 +1,4 @@
-using BlueJay.Common.Events.Mouse;
+﻿using BlueJay.Common.Events.Mouse;
 using BlueJay.Component.System.Interfaces;
 using BlueJay.Events.Interfaces;
 using Microsoft.Xna.Framework;
@@ -31,6 +31,16 @@ namespace BlueJay.Common.Systems
     private readonly IEventQueue _queue;
 
     /// <summary>
+    /// The game, used to ignore the mouse while the window is not focused
+    /// </summary>
+    private readonly Game? _game;
+
+    /// <summary>
+    /// Whether a state has been read yet, the first one is only recorded so it does not look like the mouse moved
+    /// </summary>
+    private bool _hasState;
+
+    /// <summary>
     /// The previous position of the mouse
     /// </summary>
     private Point PreviousPosition { get; set; }
@@ -44,9 +54,11 @@ namespace BlueJay.Common.Systems
     /// Constructor is meant to initialize the mouse system so we can start processing the mouse events to the system
     /// </summary>
     /// <param name="queue">The event queue we will be dispatching events too</param>
-    public MouseSystem(IEventQueue queue)
+    /// <param name="game">The game, when given no events are sent while its window is not focused</param>
+    public MouseSystem(IEventQueue queue, Game? game = null)
     {
       _queue = queue;
+      _game = game;
       _pressed = new bool[_buttons.Length];
 
       PreviousPosition = Point.Zero;
@@ -58,6 +70,15 @@ namespace BlueJay.Common.Systems
     {
       // Get the current mouse state to process
       var state = GetState();
+
+      // The first state and any state read while the window is not focused are only recorded, so nothing fires for
+      // the cursor's starting position or for clicks made in other windows
+      if (!_hasState || !IsActive())
+      {
+        _hasState = true;
+        Record(state);
+        return;
+      }
 
       // Handle all the mouse up and down events based on the button pressed
       var sendDown = _queue.HasListeners<MouseDownEvent>();
@@ -93,7 +114,23 @@ namespace BlueJay.Common.Systems
         _queue.DispatchEvent(new ScrollEvent() { PreviousScrollWheelValue = PreviousScrollWheelValue, ScrollWheelValue = state.ScrollWheelValue, Position = state.Position });
       }
 
-      // Set all the previous states
+      Record(state);
+    }
+
+    /// <summary>
+    /// Whether the game window is focused, override to decide focus some other way
+    /// </summary>
+    /// <returns>Will return true when input should be handled</returns>
+    protected virtual bool IsActive() => _game?.IsActive ?? true;
+
+    /// <summary>
+    /// Remembers a state so the next frame can tell what changed
+    /// </summary>
+    /// <param name="state">The state to remember</param>
+    private void Record(MouseState state)
+    {
+      for (var i = 0; i < _buttons.Length; ++i)
+        _pressed[i] = GetButtonState(state, _buttons[i]) == ButtonState.Pressed;
       PreviousPosition = state.Position;
       PreviousScrollWheelValue = state.ScrollWheelValue;
     }

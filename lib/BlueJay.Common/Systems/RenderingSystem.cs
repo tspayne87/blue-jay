@@ -1,56 +1,93 @@
 ﻿using BlueJay.Common.Addons;
 using BlueJay.Component.System.Interfaces;
 using BlueJay.Core.Containers;
+using BlueJay.Core.Interfaces;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace BlueJay.Common.Systems
 {
   /// <summary>
-  /// Basic rendering system to draw a texture at a position
+  /// Draws every entity that has a <see cref="PositionAddon"/> and a <see cref="TextureAddon"/>
   /// </summary>
+  /// <remarks>
+  /// Optional addons change how the texture is drawn:
+  /// <list type="bullet">
+  ///   <item><see cref="ColorAddon"/> tints it, white when missing</item>
+  ///   <item><see cref="SizeAddon"/> stretches it to that size, the texture or frame size when missing</item>
+  ///   <item><see cref="SpriteEffectsAddon"/> flips it</item>
+  ///   <item><see cref="FrameAddon"/> with <see cref="SpriteSheetAddon"/> draws one frame of a sprite sheet</item>
+  /// </list>
+  /// When an <see cref="ICamera"/> is registered its transform is applied to everything drawn.
+  /// </remarks>
   public class RenderingSystem : IDrawSystem
   {
     /// <summary>
-    /// The sprite batch to draw to the screen
+    /// The sprite batch to draw with
     /// </summary>
     private readonly ISpriteBatchContainer _batch;
 
     /// <summary>
-    /// The query to get the entities that should be rendered on the screen
+    /// The entities to draw
     /// </summary>
     private readonly IQuery<PositionAddon, TextureAddon> _entities;
 
     /// <summary>
-    /// Constructor method is meant to build out the renderer system and inject
-    /// the renderer for drawing
+    /// The camera whose transform is applied, if one is registered
     /// </summary>
-    /// <param name="batch">The sprite batch to draw to the screen</param>
-    public RenderingSystem(ISpriteBatchContainer batch, IQuery<PositionAddon, TextureAddon> entities)
+    private readonly ICamera? _camera;
+
+    /// <summary>
+    /// Constructor to build out the rendering system
+    /// </summary>
+    /// <param name="batch">The sprite batch to draw with</param>
+    /// <param name="entities">The entities to draw</param>
+    /// <param name="camera">The camera to draw through, optional</param>
+    public RenderingSystem(ISpriteBatchContainer batch, IQuery<PositionAddon, TextureAddon> entities, ICamera? camera = null)
     {
       _batch = batch;
       _entities = entities;
+      _camera = camera;
     }
 
     /// <inheritdoc />
     public void OnDraw()
     {
-      _batch.Begin();
+      _batch.Begin(transformMatrix: _camera?.GetTransformMatrix);
       foreach (var entity in _entities)
       {
-        var pc = entity.GetAddon<PositionAddon>();
         var tc = entity.GetAddon<TextureAddon>();
+        if (tc.Texture == null)
+          continue;
 
-        if (tc.Texture != null)
+        var pc = entity.GetAddon<PositionAddon>();
+        var color = entity.TryGetAddon<ColorAddon>(out var ca) ? ca.Color : Color.White;
+        var effects = entity.TryGetAddon<SpriteEffectsAddon>(out var sea) ? sea.Effects : SpriteEffects.None;
+        var hasSize = entity.TryGetAddon<SizeAddon>(out var sa);
+
+        if (entity.TryGetAddon<FrameAddon>(out var fa) && entity.TryGetAddon<SpriteSheetAddon>(out var ssa) && ssa.Rows > 0 && ssa.Cols > 0)
         {
-          var color = entity.TryGetAddon<ColorAddon>(out var ca) ? ca.Color : Color.White;
-
-          if (entity.TryGetAddon<FrameAddon>(out var fa) && entity.TryGetAddon<SpriteSheetAddon>(out var ssa))
-            _batch.DrawFrame(tc.Texture, pc.Position, ssa.Rows, ssa.Cols, fa.Frame, color);
+          if (hasSize)
+            _batch.DrawFrame(tc.Texture, Destination(pc, sa), ssa.Rows, ssa.Cols, fa.Frame, color, effects: effects);
           else
-            _batch.Draw(tc.Texture, pc.Position, color);
+            _batch.DrawFrame(tc.Texture, pc.Position, ssa.Rows, ssa.Cols, fa.Frame, color, effects: effects);
+        }
+        else if (hasSize)
+        {
+          _batch.Draw(tc.Texture, Destination(pc, sa), null, color, 0f, Vector2.Zero, effects, 0f);
+        }
+        else
+        {
+          _batch.Draw(tc.Texture, pc.Position, null, color, 0f, Vector2.Zero, 1f, effects, 0f);
         }
       }
       _batch.End();
     }
+
+    /// <summary>
+    /// The rectangle an entity with a size is drawn into
+    /// </summary>
+    private static Rectangle Destination(PositionAddon position, SizeAddon size)
+      => new Rectangle(position.Position.ToPoint(), new Point(size.Size.Width, size.Size.Height));
   }
 }

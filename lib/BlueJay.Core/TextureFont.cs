@@ -64,6 +64,9 @@ namespace BlueJay.Core
     /// <param name="alphabet">The alphabet that exists in the texture</param>
     public TextureFont(ITexture2DContainer container, int rows, int cols, string alphabet = "abcdefghijklmnopqrstuvwxyz1234567890!@#$%^&*()/.,';\\][=-?><\":|}{+_`")
     {
+      if (rows <= 0) throw new ArgumentOutOfRangeException(nameof(rows), "A texture font needs at least one row");
+      if (cols <= 0) throw new ArgumentOutOfRangeException(nameof(cols), "A texture font needs at least one column");
+
       _container = container;
       _rows = rows;
       _cols = cols;

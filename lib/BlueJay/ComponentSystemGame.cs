@@ -1,4 +1,4 @@
-using Microsoft.Xna.Framework;
+﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Extensions.DependencyInjection;
 using System;
@@ -79,6 +79,7 @@ namespace BlueJay
     {
       // All singletons that will never really change
       _serviceCollection.AddSingleton(this);
+      _serviceCollection.AddSingleton<Game>(this); // So libraries without a reference to this project can check IsActive
       _serviceCollection.AddSingleton(Content);
       _serviceCollection.AddSingleton(Window);
       _serviceCollection.AddSingleton(GraphicsDevice);

@@ -11,9 +11,39 @@ namespace BlueJay.Events
   public abstract class EventListener<T> : IEventListener<T>
   {
     /// <summary>
-    /// Property to determine if this event listener should process the event being triggered
+    /// The target this listener is limited to, see <see cref="ShouldProcess(IEvent{T})"/>
     /// </summary>
-    public object? ProcessTarget { get; protected set; }
+    private object? _processTarget;
+
+    /// <summary>
+    /// Whether this listener only receives events dispatched to <see cref="ProcessTarget"/>
+    /// </summary>
+    private bool _filterByTarget;
+
+    /// <summary>
+    /// The target this listener is limited to. Setting a target limits the listener to events dispatched to it,
+    /// setting null removes the limit so every event is received.
+    /// </summary>
+    public object? ProcessTarget
+    {
+      get => _processTarget;
+      protected set
+      {
+        _processTarget = value;
+        _filterByTarget = value != null;
+      }
+    }
+
+    /// <summary>
+    /// Limits the listener to events dispatched to exactly this target, where null means only events dispatched
+    /// without a target
+    /// </summary>
+    /// <param name="target">The target to listen to</param>
+    protected void ListenOnlyTo(object? target)
+    {
+      _processTarget = target;
+      _filterByTarget = true;
+    }
 
     /// <summary>
     /// Helper method is meant to handle the internal event processing and pass it along to the abstracted process
@@ -51,7 +81,7 @@ namespace BlueJay.Events
     /// <returns>Will return a boolean determining if we should process the event listener</returns>
     public virtual bool ShouldProcess(IEvent<T> evt)
     {
-      return ProcessTarget == null || ProcessTarget == evt.Target;
+      return !_filterByTarget || ReferenceEquals(_processTarget, evt.Target);
     }
   }
 }

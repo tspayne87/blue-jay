@@ -17,7 +17,7 @@ namespace BlueJay.Events
   /// An immediate event dispatched when no listener exists for its type is skipped. A delayed event is always queued
   /// and goes to whichever listeners exist when its delay ends.
   /// </remarks>
-  internal class EventQueue : IEventQueue
+  internal class EventQueue : IEventQueue, IEventLoop
   {
     /// <summary>
     /// Creates events for data whose runtime type differs from the type it was dispatched as, one compiled per type

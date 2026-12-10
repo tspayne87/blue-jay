@@ -1,4 +1,4 @@
-using BlueJay.Component.System.Interfaces;
+﻿using BlueJay.Component.System.Interfaces;
 using BlueJay.Common.Events.GamePad;
 using BlueJay.Events.Interfaces;
 using Microsoft.Xna.Framework;
@@ -10,7 +10,8 @@ namespace BlueJay.Common.Systems
   /// The gamepad system that is meant to trigger events out of the state of up to four gamepads
   /// </summary>
   /// <remarks>
-  /// Button and trigger events fire when they change, stick events fire when a stick moves. Events are only created
+  /// Button and trigger events fire when they change, stick events fire when a stick moves and
+  /// <see cref="GamePadConnectionEvent"/> fires when a gamepad connects or disconnects. Events are only created
   /// when something listens for them, so the system does not allocate otherwise.
   /// </remarks>
   public class GamepadSystem : IUpdateSystem
@@ -42,8 +43,7 @@ namespace BlueJay.Common.Systems
       for (var i = 0; i < _handlers.Length; ++i)
       {
         var state = GetState(_players[i]);
-        if (state.IsConnected)
-          _handlers[i].Handle(state);
+        _handlers[i].Update(state);
       }
     }
 
@@ -111,10 +111,46 @@ namespace BlueJay.Common.Systems
       }
 
       /// <summary>
+      /// Whether the gamepad was connected last frame
+      /// </summary>
+      private bool _connected;
+
+      /// <summary>
+      /// Sends connection changes and the events for everything that changed since the last frame
+      /// </summary>
+      /// <param name="state">The gamepad state for this frame</param>
+      public void Update(GamePadState state)
+      {
+        if (state.IsConnected)
+        {
+          if (!_connected)
+            SendConnection(true);
+          Handle(state);
+        }
+        else if (_connected)
+        {
+          // Let go of everything that was held before saying the gamepad is gone
+          Handle(GamePadState.Default);
+          SendConnection(false);
+        }
+      }
+
+      /// <summary>
+      /// Records the connection and tells listeners about it
+      /// </summary>
+      /// <param name="connected">Whether the gamepad is now connected</param>
+      private void SendConnection(bool connected)
+      {
+        _connected = connected;
+        if (_queue.HasListeners<GamePadConnectionEvent>())
+          _queue.DispatchEvent(new GamePadConnectionEvent() { Index = _index, Connected = connected });
+      }
+
+      /// <summary>
       /// Sends the events for everything that changed since the last frame
       /// </summary>
       /// <param name="state">The gamepad state for this frame</param>
-      public void Handle(GamePadState state)
+      private void Handle(GamePadState state)
       {
         HandleButtons(state);
         HandleTriggers(state);

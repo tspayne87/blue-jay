@@ -1,4 +1,4 @@
-using BlueJay.Common.Events.GamePad;
+﻿using BlueJay.Common.Events.GamePad;
 using BlueJay.Common.Events.Keyboard;
 using BlueJay.Common.Events.Mouse;
 using BlueJay.Common.Systems;
@@ -21,8 +21,10 @@ namespace BlueJay.Common.Test
     private class ScriptedMouse : MouseSystem
     {
       public MouseState Next;
+      public bool Active = true;
       public ScriptedMouse(IEventQueue queue) : base(queue) { }
       protected override MouseState GetState() => Next;
+      protected override bool IsActive() => Active;
     }
 
     private class ScriptedGamepad : GamepadSystem
@@ -86,6 +88,8 @@ namespace BlueJay.Common.Test
       Listen<MouseMoveEvent>(x => $"move {x.Position.X},{x.Position.Y}");
       Listen<ScrollEvent>(x => $"scroll {x.ScrollWheelValue}");
 
+      mouse.Next = Mouse(0, 0);
+      mouse.OnUpdate(); Game.NextTick();
       mouse.Next = Mouse(5, 5, left: true);
       mouse.OnUpdate(); Game.NextTick();
       mouse.Next = Mouse(5, 5, scroll: 120);
@@ -133,6 +137,60 @@ namespace BlueJay.Common.Test
         gamepad.OnUpdate();
       }
       Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void MouseFirstFrameIsNotAMove()
+    {
+      var mouse = new ScriptedMouse(Queue);
+      Listen<MouseMoveEvent>(x => $"move {x.Position.X},{x.Position.Y}");
+      Listen<MouseDownEvent>(x => $"down {x.Button}");
+
+      mouse.Next = Mouse(300, 200, left: true);
+      mouse.OnUpdate(); Game.NextTick();
+      mouse.OnUpdate(); Game.NextTick();
+
+      Assert.Empty(_events);
+    }
+
+    [Fact]
+    public void MouseIsIgnoredWhileTheWindowIsNotFocused()
+    {
+      var mouse = new ScriptedMouse(Queue);
+      Listen<MouseMoveEvent>(x => $"move {x.Position.X},{x.Position.Y}");
+      Listen<MouseDownEvent>(x => $"down {x.Button}");
+      Listen<MouseUpEvent>(x => $"up {x.Button}");
+
+      mouse.Next = Mouse(0, 0);
+      mouse.OnUpdate(); Game.NextTick();
+
+      mouse.Active = false;
+      mouse.Next = Mouse(50, 50, left: true);
+      mouse.OnUpdate(); Game.NextTick();
+
+      // Back in focus with the button still held: no down for the click made elsewhere, the release is seen
+      mouse.Active = true;
+      mouse.Next = Mouse(50, 50);
+      mouse.OnUpdate(); Game.NextTick();
+
+      Assert.Equal(new[] { "up Left" }, _events);
+    }
+
+    [Fact]
+    public void GamepadSendsConnectionChangesAndReleasesHeldButtons()
+    {
+      var gamepad = new ScriptedGamepad(Queue);
+      Listen<GamePadConnectionEvent>(x => $"{(x.Connected ? "connected" : "disconnected")} {x.Index}");
+      Listen<GamePadButtonDownEvent>(x => $"down {x.Type}");
+      Listen<GamePadButtonUpEvent>(x => $"up {x.Type}");
+
+      gamepad.One = Pad(Vector2.Zero, a: true);
+      gamepad.OnUpdate(); Game.NextTick();
+      gamepad.One = GamePadState.Default;
+      gamepad.OnUpdate(); Game.NextTick();
+      gamepad.OnUpdate(); Game.NextTick();
+
+      Assert.Equal(new[] { "connected One", "down A", "up A", "disconnected One" }, _events);
     }
   }
 }

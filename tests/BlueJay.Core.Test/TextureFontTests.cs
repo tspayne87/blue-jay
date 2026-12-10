@@ -119,5 +119,13 @@ namespace BlueJay.Core.Test
       // Assert
       Assert.Equal("abc abc", result);
     }
+
+    [Fact]
+    public void ZeroRowsOrColumnsAreRejected()
+    {
+      var container = new Mock<ITexture2DContainer>();
+      Assert.Throws<ArgumentOutOfRangeException>(() => new TextureFont(container.Object, 0, 5));
+      Assert.Throws<ArgumentOutOfRangeException>(() => new TextureFont(container.Object, 5, 0));
+    }
   }
 }

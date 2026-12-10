@@ -60,7 +60,7 @@ namespace BlueJay.Core.Test
       Assert.True(square.Equals((object)new Size(10)));
       Assert.False(square.Equals(5));
 
-      Assert.Equal(square.Width.GetHashCode() + square.Height.GetHashCode(), square.GetHashCode());
+      Assert.Equal(HashCode.Combine(square.Width, square.Height), square.GetHashCode());
     }
 
     [Fact]

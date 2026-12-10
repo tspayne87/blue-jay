@@ -1,9 +1,10 @@
-using BlueJay.Core.Interfaces;
+﻿using BlueJay.Core.Interfaces;
 using BlueJay.Events.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace BlueJay.Events.Test
@@ -39,11 +40,7 @@ namespace BlueJay.Events.Test
       public override void Process(IEvent<DerivedEvent> evt) => ++Count;
     }
 
-    private void Run()
-    {
-      _queue.Tick(true);
-      _queue.Update();
-    }
+    private void Run() => _processor.Update();
 
     [Fact]
     public void ListenerRemovingItselfDoesNotSkipTheNextListener()
@@ -323,6 +320,50 @@ namespace BlueJay.Events.Test
       for (var i = 0; i < 5; ++i) Run();
 
       Assert.Equal(new[] { "a", "b", "c" }, calls);
+    }
+
+    private class TargetedListener : EventListener<int>
+    {
+      public readonly List<object?> Targets = new List<object?>();
+      public TargetedListener(object? target) { ProcessTarget = target; }
+      public override void Process(IEvent<int> evt) => Targets.Add(evt.Target);
+    }
+
+    [Fact]
+    public void ListenersFollowOneTargetRule()
+    {
+      var target = new object();
+      var other = new object();
+      var any = new List<object?>();
+      var onlyTarget = new List<object?>();
+      var onlyUntargeted = new List<object?>();
+      _queue.AddEventListener<int>((x, t) => { any.Add(t); return true; });
+      _queue.AddEventListener<int>((x, t) => { onlyTarget.Add(t); return true; }, target);
+      _queue.AddEventListener<int>((x, t) => { onlyUntargeted.Add(t); return true; }, (object?)null);
+      var classAny = new TargetedListener(null);
+      var classTarget = new TargetedListener(target);
+      _queue.AddEventListener(classAny);
+      _queue.AddEventListener(classTarget);
+
+      _queue.DispatchEvent(1);
+      _queue.DispatchEvent(2, target);
+      _queue.DispatchEvent(3, other);
+      Run();
+
+      Assert.Equal(new[] { null, target, other }, any);
+      Assert.Equal(new[] { null, target, other }, classAny.Targets);
+      Assert.Equal(new[] { target }, onlyTarget);
+      Assert.Equal(new[] { target }, classTarget.Targets);
+      Assert.Equal(new object?[] { null }, onlyUntargeted);
+    }
+
+    [Fact]
+    public void GameCodeCanNotRunTheFrameLoop()
+    {
+      var methods = typeof(IEventQueue).GetMethods().Select(x => x.Name).ToArray();
+      Assert.DoesNotContain("Tick", methods);
+      Assert.DoesNotContain("Update", methods);
+      Assert.DoesNotContain("Draw", methods);
     }
   }
 }

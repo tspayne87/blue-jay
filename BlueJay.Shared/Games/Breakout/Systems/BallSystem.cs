@@ -127,7 +127,7 @@ namespace BlueJay.Shared.Games.Breakout.Systems
           {
             var offset = ((ba.Bounds.X - pba.Bounds.X) + (ba.Bounds.Width / 2f)) / pba.Bounds.Width;
             var velX = (int)Math.Floor(offset * 11 - 5);
-            va.Velocity = new Vector2(Core.MathHelper.Clamp(velX + va.Velocity.X, -5, 5), -Core.MathHelper.Clamp(va.Velocity.Y + 1, -8, 8));
+            va.Velocity = new Vector2(Core.MathUtils.Clamp(velX + va.Velocity.X, -5, 5), -Core.MathUtils.Clamp(va.Velocity.Y + 1, -8, 8));
           }
         }
         else if (ba.Bounds.X <= 0)

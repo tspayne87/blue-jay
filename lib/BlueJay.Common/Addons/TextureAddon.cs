@@ -11,7 +11,7 @@ namespace BlueJay.Common.Addons
     /// <summary>
     /// The current texture that has been loaded for the manager
     /// </summary>
-    public ITexture2DContainer Texture { get; set; }
+    public ITexture2DContainer? Texture { get; set; }
 
     /// <summary>
     /// Constructor meant to set the texture for this addon
@@ -29,7 +29,7 @@ namespace BlueJay.Common.Addons
     /// <returns>Will return a debug string</returns>
     public override string ToString()
     {
-      return $"Texture | {Texture.Current?.Name}";
+      return $"Texture | {Texture?.Current?.Name}";
     }
   }
 }

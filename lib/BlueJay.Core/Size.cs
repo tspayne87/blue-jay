@@ -1,4 +1,4 @@
-using Microsoft.Xna.Framework;
+﻿using Microsoft.Xna.Framework;
 using System;
 using System.Diagnostics.CodeAnalysis;
 
@@ -7,17 +7,17 @@ namespace BlueJay.Core
   /// <summary>
   /// Struct to keep track of a size idea
   /// </summary>
-  public struct Size : IEquatable<Size>
+  public readonly struct Size : IEquatable<Size>
   {
     /// <summary>
     /// The width of the size
     /// </summary>
-    public int Width { get; set; }
+    public int Width { get; }
 
     /// <summary>
     /// The height of the size
     /// </summary>
-    public int Height { get; set; }
+    public int Height { get; }
 
     /// <summary>
     /// Constructor to build out a square with the same width/height
@@ -85,7 +85,7 @@ namespace BlueJay.Core
     /// <returns>Returns the hash code</returns>
     public override int GetHashCode()
     {
-      return Width.GetHashCode() + Height.GetHashCode();
+      return HashCode.Combine(Width, Height); // Adding the two made (1, 2) and (2, 1) collide
     }
 
     /// <summary>
@@ -93,7 +93,7 @@ namespace BlueJay.Core
     /// </summary>
     /// <param name="other">The other object</param>
     /// <returns>Will return true if the to sizes are equal</returns>
-    public override bool Equals(object obj)
+    public override bool Equals(object? obj)
     {
       return obj is Size ? Equals((Size)obj) : false;
     }

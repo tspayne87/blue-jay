@@ -5,7 +5,7 @@ namespace BlueJay.Core.Container
   /// <summary>
   /// Container meant to wrap a texture 2d
   /// </summary>
-  public interface ITexture2DContainer
+  public interface ITexture2DContainer : IDisposable
   {
     /// <summary>
     /// The containing texture

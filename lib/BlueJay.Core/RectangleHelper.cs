@@ -42,6 +42,10 @@ namespace BlueJay.Core
   /// </summary>
   public enum RectangleSide
   {
-    Top, Right, Bottom, Left, None
+    /// <summary>
+    /// No side, the default so an unset value never reads as a hit
+    /// </summary>
+    None,
+    Top, Right, Bottom, Left
   }
 }

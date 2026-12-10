@@ -10,7 +10,7 @@ namespace BlueJay.Events
     /// <summary>
     /// The current queue processor we should be using
     /// </summary>
-    private readonly IEventQueue _queue;
+    private readonly IEventLoop _queue;
 
     /// <summary>
     /// Constructor to add in the event queue processor that should be used with the event processor
@@ -18,7 +18,8 @@ namespace BlueJay.Events
     /// <param name="queue">The queue processor</param>
     public EventProcessor(IEventQueue queue)
     {
-      _queue = queue;
+      _queue = queue as IEventLoop
+        ?? throw new ArgumentException($"The event processor needs the framework's event queue, {queue.GetType().Name} does not run the frame loop", nameof(queue));
     }
 
     /// <summary>

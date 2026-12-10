@@ -15,11 +15,6 @@ namespace BlueJay.Events
     private readonly Func<T, object?, bool> _callback;
 
     /// <summary>
-    /// If we should process the target instead of implicitly processing it with null
-    /// </summary>
-    private readonly bool _shouldProcessTarget;
-
-    /// <summary>
     /// Constructor to deal with a basic callback listener so that we can pass around just
     /// functions instead of creaating a listener every time
     /// </summary>
@@ -29,14 +24,11 @@ namespace BlueJay.Events
     public CallbackListener(Func<T, object?, bool> callback, object? processTarget, bool shouldProcessTarget)
     {
       _callback = callback;
-      _shouldProcessTarget = shouldProcessTarget;
-      ProcessTarget = processTarget;
-    }
-
-    /// <inheritdoc />
-    public override bool ShouldProcess(IEvent evt)
-    {
-      return !_shouldProcessTarget || ProcessTarget == evt.Target;
+      // One rule for every listener, see EventListener<T>.ShouldProcess
+      if (shouldProcessTarget)
+        ListenOnlyTo(processTarget);
+      else
+        ProcessTarget = null;
     }
 
     /// <summary>

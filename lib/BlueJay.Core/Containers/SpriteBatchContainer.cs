@@ -194,6 +194,8 @@ namespace BlueJay.Core.Containers
     /// <inheritdoc />
     public void DrawFrame(ITexture2DContainer container, Vector2 position, int rows, int columns, int frame, Color? color = null, float rotation = 0f, Vector2? origin = null, SpriteEffects effects = SpriteEffects.None, float layerDepth = 0f)
     {
+      if (rows <= 0) throw new ArgumentOutOfRangeException(nameof(rows), "A sprite sheet needs at least one row");
+      if (columns <= 0) throw new ArgumentOutOfRangeException(nameof(columns), "A sprite sheet needs at least one column");
       if (container != null)
       {
         var width = container.Width / columns;
@@ -207,6 +209,8 @@ namespace BlueJay.Core.Containers
     /// <inheritdoc />
     public void DrawFrame(ITexture2DContainer container, Rectangle destinationRectangle, int rows, int columns, int frame, Color? color = null, float rotation = 0f, Vector2? origin = null, SpriteEffects effects = SpriteEffects.None, float layerDepth = 0f)
     {
+      if (rows <= 0) throw new ArgumentOutOfRangeException(nameof(rows), "A sprite sheet needs at least one row");
+      if (columns <= 0) throw new ArgumentOutOfRangeException(nameof(columns), "A sprite sheet needs at least one column");
       var width = container.Width / columns;
       var height = container.Height / rows;
       var source = new Rectangle((frame % columns) * width, (frame / columns) * height, width, height);
@@ -298,21 +302,31 @@ namespace BlueJay.Core.Containers
       // Draw four corners
       Draw(ninePatch.Texture, new Rectangle(position.ToPoint(), ninePatch.Break), ninePatch.TopLeft, color, 0f, Vector2.Zero, SpriteEffects.None, 0f);
       Draw(ninePatch.Texture, new Rectangle(position.ToPoint() + new Point(width - ninePatch.Break.X, 0), ninePatch.Break), ninePatch.TopRight, color, 0f, Vector2.Zero, SpriteEffects.None, 0f);
-      Draw(ninePatch.Texture, new Rectangle(position.ToPoint() + new Point(0, height - ninePatch.Break.Y), ninePatch.Break), ninePatch.BottomLeft, color, 0f, Vector2.Zero, SpriteEffects.None, 1f);
+      Draw(ninePatch.Texture, new Rectangle(position.ToPoint() + new Point(0, height - ninePatch.Break.Y), ninePatch.Break), ninePatch.BottomLeft, color, 0f, Vector2.Zero, SpriteEffects.None, 0f);
       Draw(ninePatch.Texture, new Rectangle(position.ToPoint() + new Point(width - ninePatch.Break.X, height - ninePatch.Break.Y), ninePatch.Break), ninePatch.BottomRight, color, 0f, Vector2.Zero, SpriteEffects.None, 0f);
     }
 
     /// <inheritdoc />
     public void DrawLine(Vector2 pointA, Vector2 pointB, int weight, Color color)
     {
-      var offset = pointA - pointB;
-      var angle = (float)Math.Atan2(offset.Y, offset.X);
-      var distance = Vector2.Distance(pointA, pointB);
-      var origin = new Vector2();
-      var pixelRect = new Rectangle(0, 0, 1, 1);
-      var scale = new Vector2(weight, distance);
+      var (angle, scale) = LineTransform(pointA, pointB, weight);
 
-      _spriteBatch.Draw(_pixel, pointA, pixelRect, color, angle, origin, scale, SpriteEffects.None, 0);
+      // The pixel's x axis runs along the line and its y axis is the weight, centered on the line
+      _spriteBatch.Draw(_pixel, pointA, new Rectangle(0, 0, 1, 1), color, angle, new Vector2(0, 0.5f), scale, SpriteEffects.None, 0);
+    }
+
+    /// <summary>
+    /// Works out how to rotate and stretch a single pixel so it covers the line from <paramref name="pointA"/> to
+    /// <paramref name="pointB"/>
+    /// </summary>
+    /// <param name="pointA">Where the line starts</param>
+    /// <param name="pointB">Where the line ends</param>
+    /// <param name="weight">The thickness of the line</param>
+    /// <returns>Will return the rotation and the scale, length along x and weight along y</returns>
+    internal static (float Angle, Vector2 Scale) LineTransform(Vector2 pointA, Vector2 pointB, int weight)
+    {
+      var offset = pointB - pointA;
+      return ((float)Math.Atan2(offset.Y, offset.X), new Vector2(offset.Length(), weight));
     }
 
     /// <inheritdoc />

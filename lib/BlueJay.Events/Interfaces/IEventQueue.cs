@@ -1,5 +1,4 @@
 ﻿using System;
-using Microsoft.VisualBasic;
 
 namespace BlueJay.Events.Interfaces
 {
@@ -91,35 +90,5 @@ namespace BlueJay.Events.Interfaces
     /// <param name="callback">The callback that should be called when the event listener is processed</param>
     /// <param name="target">The target this callback should be attached to</param>
     IDisposable AddEventListener<T>(Func<T, object?, bool> callback, object? target, int? weight = null);
-
-    /// <summary>
-    /// Helper method to process the current queue
-    /// </summary>
-    void Update();
-
-    /// <summary>
-    /// Handle the draw event for the event queue
-    /// </summary>
-    void Draw();
-
-    /// <summary>
-    /// Handle the activate event for the event queue
-    /// </summary>
-    void Activate();
-
-    /// <summary>
-    /// Handle the deactivate event for the event queue
-    /// </summary>
-    void Deactivate();
-
-    /// <summary>
-    /// Handle the exit event for the event queue
-    /// </summary>
-    void Exit();
-
-    /// <summary>
-    /// Helper method to push whatever is in the defered queue into the current queue
-    /// </summary>
-    void Tick(bool excludeUpdate = false);
   }
 }

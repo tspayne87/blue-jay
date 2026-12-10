@@ -41,7 +41,7 @@ namespace BlueJay.Shared.Games.Breakout.Systems
       {
         // We do not want to paddle to go outside of the bounds of the screen so we clamp the X coord
         var ba = entity.GetAddon<BoundsAddon>();
-        ba.Bounds.X = MathHelper.Clamp(ba.Bounds.X, 0, _graphics.Viewport.Width - ba.Bounds.Width);
+        ba.Bounds.X = MathUtils.Clamp(ba.Bounds.X, 0, _graphics.Viewport.Width - ba.Bounds.Width);
         entity.Update(ba);
       }
     }

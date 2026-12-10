@@ -54,7 +54,7 @@ namespace BlueJay.Core
       get => _zoom;
       set
       {
-        _zoom = MathHelper.Clamp(value, 0.35f, 3f);
+        _zoom = MathUtils.Clamp(value, 0.35f, 3f);
         _transform = null;
       }
     }
