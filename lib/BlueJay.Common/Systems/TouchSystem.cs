@@ -35,24 +35,28 @@ namespace BlueJay.Common.Systems
     /// <inheritdoc />
     public void OnUpdate()
     {
-      var touches = TouchPanel.GetState();
-
-      if (touches.Count == 1)
+      // Report every finger, not just a lone one, so a second finger can not leave the first one stuck pressed
+      foreach (var touch in GetState())
       {
-        var touch = touches[0];
-        switch(touch.State)
+        switch (touch.State)
         {
           case TouchLocationState.Pressed:
-            _queue.DispatchEvent(new TouchDownEvent() { Position = touch.Position, Pressure = touch.Pressure });
+            _queue.DispatchEvent(new TouchDownEvent() { Id = touch.Id, Position = touch.Position, Pressure = touch.Pressure });
             break;
           case TouchLocationState.Released:
-            _queue.DispatchEvent(new TouchUpEvent() { Position = touch.Position, Pressure = touch.Pressure });
+            _queue.DispatchEvent(new TouchUpEvent() { Id = touch.Id, Position = touch.Position, Pressure = touch.Pressure });
             break;
           case TouchLocationState.Moved:
-            _queue.DispatchEvent(new TouchMoveEvent() { Position = touch.Position, Pressure = touch.Pressure });
+            _queue.DispatchEvent(new TouchMoveEvent() { Id = touch.Id, Position = touch.Position, Pressure = touch.Pressure });
             break;
         }
       }
     }
+
+    /// <summary>
+    /// Reads the current touch state, override to supply touches from somewhere other than the touch panel
+    /// </summary>
+    /// <returns>Will return the touches for this frame</returns>
+    protected virtual TouchCollection GetState() => TouchPanel.GetState();
   }
 }

@@ -9,7 +9,8 @@ namespace BlueJay.Common.Addons
   public struct VelocityAddon : IAddon
   {
     /// <summary>
-    /// The current velocity of the addon
+    /// The current velocity of the addon in units per second, <see cref="Systems.VelocitySystem"/> scales it by the
+    /// frame time so movement does not depend on the frame rate
     /// </summary>
     public Vector2 Velocity;
 

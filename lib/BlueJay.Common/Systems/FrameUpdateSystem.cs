@@ -31,9 +31,8 @@ namespace BlueJay.Common.Systems
     }
 
     /// <summary>
-    /// Update the entities frame data for the renderers
+    /// Update the entities frame data for the renderers, advancing as many frames as the elapsed time covers
     /// </summary>
-    /// <param name="entity">The entity we want to update the frame data for</param>
     public void OnUpdate()
     {
       foreach (var entity in _frameQuery)
@@ -42,7 +41,9 @@ namespace BlueJay.Common.Systems
         if (fa.FrameTickAmount > 0)
         {
           fa.FrameTick -= _delta.Delta;
-          if (fa.FrameTick <= 0)
+
+          // Loop so a slow frame advances every animation frame it covered instead of only one
+          while (fa.FrameTick <= 0)
           {
             fa.FrameTick += fa.FrameTickAmount;
             fa.Frame++;

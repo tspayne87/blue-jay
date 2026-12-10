@@ -40,14 +40,24 @@ namespace BlueJay.Common.Systems
     private int _fps = 0;
 
     /// <summary>
-    /// How many updates have happened
+    /// How many frames have been drawn since the last time the fps was measured
     /// </summary>
-    private int _updates = 0;
+    private int _draws = 0;
 
     /// <summary>
-    /// The count down to a second based on the delta
+    /// Milliseconds of game time that have passed in updates since the last draw
     /// </summary>
-    private int _countdown = 1000;
+    private int _pendingTime = 0;
+
+    /// <summary>
+    /// Milliseconds of drawn game time since the last time the fps was measured
+    /// </summary>
+    private int _elapsed = 0;
+
+    /// <summary>
+    /// The text being drawn, only rebuilt when the fps changes so drawing does not allocate every frame
+    /// </summary>
+    private string _text = "fps: 0";
 
     /// <summary>
     /// Do not specify an entity and just use the based draw and update steps
@@ -75,27 +85,38 @@ namespace BlueJay.Common.Systems
     }
 
     /// <summary>
-    /// Update event is meant to track how many times this method is called in a second
+    /// Update event is meant to track how much game time passes before the next frame is drawn
     /// </summary>
     public void OnUpdate()
     {
-      _updates++;
-      _countdown -= _deltaService.Delta;
-      if (_countdown <= 0)
-      {
-        _fps = _updates;
-        _updates = 0;
-        _countdown += 1000;
-      }
+      _pendingTime += _deltaService.Delta;
     }
 
     /// <summary>
-    /// Draw event is meant to print the current fps to the screen
+    /// Draw event is meant to count the drawn frames each second and print the current fps to the screen
     /// </summary>
+    /// <remarks>
+    /// Frames are counted here rather than in <see cref="OnUpdate"/> because with a fixed time step the game can run
+    /// several updates per drawn frame, or skip draws when it falls behind.
+    /// </remarks>
     public void OnDraw()
     {
+      ++_draws;
+      _elapsed += _pendingTime;
+      _pendingTime = 0;
+      if (_elapsed >= 1000)
+      {
+        if (_draws != _fps)
+        {
+          _fps = _draws;
+          _text = $"fps: {_fps}";
+        }
+        _draws = 0;
+        _elapsed -= 1000;
+      }
+
       _batch.Begin();
-      _batch.DrawString(_fonts.SpriteFonts[_fontKey], $"fps: {_fps}", new Vector2(200, 10), Color.Black);
+      _batch.DrawString(_fonts.SpriteFonts[_fontKey], _text, new Vector2(200, 10), Color.Black);
       _batch.End();
     }
   }

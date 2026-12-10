@@ -56,7 +56,7 @@ namespace BlueJay.App.Performance
       {
         var entity = _serviceProvider.AddEntity();
         entity.Add(new PositionAddon());
-        entity.Add(new VelocityAddon(new Vector2(5, 0)));
+        entity.Add(new VelocityAddon(new Vector2(300, 0))); // Units per second, 5 per frame at 60fps
       }
     }
   }
