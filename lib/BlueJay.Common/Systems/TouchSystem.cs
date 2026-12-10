@@ -17,12 +17,6 @@ namespace BlueJay.Common.Systems
     /// </summary>
     private readonly IEventQueue _queue;
 
-    /// <inheritdoc />
-    public AddonKey Key => AddonKey.None;
-
-    /// <inheritdoc />
-    public List<string> Layers => new List<string>();
-
     /// <summary>
     /// Constructor is meant to initialize the mouse system so we can start processing the mouse events to the system
     /// </summary>

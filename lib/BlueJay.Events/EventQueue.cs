@@ -33,7 +33,22 @@ namespace BlueJay.Events
     /// <summary>
     /// Returned when nothing was queued so dispatching to no listeners does not allocate
     /// </summary>
-    private static readonly IDisposable _noopUnsubscriber = new EventUnsubscriber(null);
+    private static readonly IDisposable _noopUnsubscriber = new NoopDisposable();
+
+    /// <summary>
+    /// The update event, reused every frame so a frame does not allocate
+    /// </summary>
+    private readonly Event<UpdateEvent> _updateEvent = new Event<UpdateEvent>(new UpdateEvent());
+
+    /// <summary>
+    /// The draw event, reused every frame so a frame does not allocate
+    /// </summary>
+    private readonly Event<DrawEvent> _drawEvent = new Event<DrawEvent>(new DrawEvent());
+
+    /// <summary>
+    /// Pending timeouts, kept apart from events so they do not each need a listener
+    /// </summary>
+    private readonly List<Timer> _timers = new List<Timer>();
 
     /// <summary>
     /// Incremented for each listener added so listeners with the same weight keep their insertion order
@@ -109,26 +124,20 @@ namespace BlueJay.Events
         : _eventFactories.GetOrAdd(type, BuildEventFactory)(evt, target, timeout);
 
       _next.Enqueue(@event);
-      return new EventUnsubscriber((IInternalEvent)@event);
+      return (IDisposable)@event; // Disposing the event cancels it
     }
 
     /// <inheritdoc />
     public IDisposable Timeout(Action callback, int timeout = -1)
     {
-      IDisposable? listener = null;
-
-      listener = AddEventListener<TimeoutEvent>((x, obj) =>
-      {
-        if (obj is IDisposable targetListener && listener == targetListener)
-        {
-          callback();
-          targetListener.Dispose();
-        }
-        return true;
-      });
-
-      return new ZipDisposable(listener, DispatchDelayedEvent(new TimeoutEvent(), timeout, listener));
+      var timer = new Timer(callback, timeout);
+      _timers.Add(timer);
+      return timer;
     }
+
+    /// <inheritdoc />
+    public bool HasListeners<T>()
+      => _handlers.TryGetValue(typeof(T), out var handlers) && handlers.Length > 0;
 
     /// <inheritdoc />
     public IDisposable AddEventListener<T>(IEventListener<T> handler, int? weight = null)
@@ -179,6 +188,7 @@ namespace BlueJay.Events
     /// <inheritdoc />
     public void Update()
     {
+      RunTimers();
       while (_current.Count > 0)
       {
         ProcessEvent(_current.Dequeue());
@@ -188,7 +198,8 @@ namespace BlueJay.Events
     /// <inheritdoc />
     public void Draw()
     {
-      ProcessEvent(new Event<DrawEvent>(new DrawEvent()));
+      _drawEvent.Reset();
+      ProcessEvent(_drawEvent);
     }
 
     /// <inheritdoc />
@@ -214,8 +225,11 @@ namespace BlueJay.Events
     /// <inheritdoc />
     public void Tick(bool excludeUpdate = false)
     {
-      if (!excludeUpdate)
-        DispatchEvent(new UpdateEvent());
+      if (!excludeUpdate && HasListeners<UpdateEvent>())
+      {
+        _updateEvent.Reset();
+        _next.Enqueue(_updateEvent);
+      }
       while (_next.Count > 0)
       {
         _current.Enqueue(_next.Dequeue());
@@ -272,32 +286,81 @@ namespace BlueJay.Events
     }
 
     /// <summary>
-    /// Disposable class is meant to remove an event from the queue and not process it
+    /// Counts down every pending timeout by the frame time and runs the ones that are due
     /// </summary>
-    private class EventUnsubscriber : IDisposable
+    /// <remarks>
+    /// Timeouts added while this runs, by a callback or by anything else, are first counted down on the next frame.
+    /// </remarks>
+    private void RunTimers()
+    {
+      var count = _timers.Count;
+      if (count == 0)
+        return;
+
+      var delta = _delta.Delta;
+      var write = 0;
+      for (var i = 0; i < count; ++i)
+      {
+        var timer = _timers[i];
+        if (timer.Cancelled)
+          continue;
+
+        timer.Remaining -= delta;
+        if (timer.Remaining <= 0)
+        {
+          timer.Cancelled = true;
+          timer.Callback();
+        }
+        else
+        {
+          _timers[write++] = timer;
+        }
+      }
+
+      // Keep any timeouts added by the callbacks, they were appended after the ones walked above
+      for (var i = count; i < _timers.Count; ++i)
+        _timers[write++] = _timers[i];
+      _timers.RemoveRange(write, _timers.Count - write);
+    }
+
+    /// <summary>
+    /// A pending timeout, disposing it cancels the callback
+    /// </summary>
+    private sealed class Timer : IDisposable
     {
       /// <summary>
-      /// The event that needs to be cancelled
+      /// The callback to run when the timeout is due
       /// </summary>
-      private readonly IInternalEvent? _event;
+      public readonly Action Callback;
 
       /// <summary>
-      /// Constructor meant to create the disposable so that the event can be cancelled if needed
+      /// Milliseconds left before the callback runs
       /// </summary>
-      /// <param name="event">The event that needs to be cancelled</param>
-      public EventUnsubscriber(IInternalEvent? @event)
+      public float Remaining;
+
+      /// <summary>
+      /// Set once the timeout has run or been cancelled
+      /// </summary>
+      public bool Cancelled;
+
+      public Timer(Action callback, int timeout)
       {
-        _event = @event;
+        Callback = callback;
+        Remaining = timeout;
       }
 
       /// <summary>
-      /// Disposable that is meant to cancel the current event so it is not processed
+      /// Cancels the timeout if it has not run yet
       /// </summary>
-      public void Dispose()
-      {
-        if (_event != null)
-          _event.IsCancelled = true;
-      }
+      public void Dispose() => Cancelled = true;
+    }
+
+    /// <summary>
+    /// Disposable that does nothing, returned when there was nothing to cancel
+    /// </summary>
+    private sealed class NoopDisposable : IDisposable
+    {
+      public void Dispose() { }
     }
 
     /// <summary>

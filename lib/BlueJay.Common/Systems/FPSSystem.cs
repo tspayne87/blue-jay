@@ -60,16 +60,6 @@ namespace BlueJay.Common.Systems
     private string _text = "fps: 0";
 
     /// <summary>
-    /// Do not specify an entity and just use the based draw and update steps
-    /// </summary>
-    public AddonKey Key => AddonKey.None;
-
-    /// <summary>
-    /// The current layers that this system should be attached to
-    /// </summary>
-    public List<string> Layers => new List<string>();
-
-    /// <summary>
     /// Constructor to build out the fps system
     /// </summary>
     /// <param name="batch">The delta service that is meant to be updated every frame</param>

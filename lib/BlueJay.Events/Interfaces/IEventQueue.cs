@@ -23,6 +23,13 @@ namespace BlueJay.Events.Interfaces
     void DispatchEventOnce<T>(T evt);
 
     /// <summary>
+    /// Determines if anything is listening for an event type, use it to skip building events nobody will receive
+    /// </summary>
+    /// <typeparam name="T">The event type</typeparam>
+    /// <returns>Will return true if at least one listener is registered for exactly this type</returns>
+    bool HasListeners<T>();
+
+    /// <summary>
     /// Helper method is meant to dispatched events, this will defer them till the timeout from the arguments
     /// </summary>
     /// <remarks>

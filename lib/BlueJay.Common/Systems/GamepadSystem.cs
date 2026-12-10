@@ -1,85 +1,93 @@
-﻿using BlueJay.Component.System.Interfaces;
+using BlueJay.Component.System.Interfaces;
 using BlueJay.Common.Events.GamePad;
 using BlueJay.Events.Interfaces;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using BlueJay.Component.System;
 
 namespace BlueJay.Common.Systems
 {
   /// <summary>
-  /// System is meant to handle gamepad inputs and send an event out to the system that can be listened to
+  /// The gamepad system that is meant to trigger events out of the state of up to four gamepads
   /// </summary>
+  /// <remarks>
+  /// Button and trigger events fire when they change, stick events fire when a stick moves. Events are only created
+  /// when something listens for them, so the system does not allocate otherwise.
+  /// </remarks>
   public class GamepadSystem : IUpdateSystem
   {
     /// <summary>
-    /// The list of all the player indexes in the system
+    /// The gamepads that are checked each frame
     /// </summary>
-    private readonly Dictionary<PlayerIndex, GamePadHandler> _handlers;
-
-    /// <inheritdoc />
-    public AddonKey Key => AddonKey.None;
-
-    /// <inheritdoc />
-    public List<string> Layers => new List<string>() { string.Empty };
+    private static readonly PlayerIndex[] _players = [PlayerIndex.One, PlayerIndex.Two, PlayerIndex.Three, PlayerIndex.Four];
 
     /// <summary>
-    /// Constructor is meant to initialize the gamepad system so we can start processing the mouse events to the system
+    /// The state tracked for each gamepad, in the same order as <see cref="_players"/>
+    /// </summary>
+    private readonly GamePadHandler[] _handlers;
+
+    /// <summary>
+    /// Constructor is meant to initialize the gamepad system so we can start processing gamepad events
     /// </summary>
     /// <param name="queue">The event queue we will be dispatching events too</param>
-    /// <param name="provider">The Service provider meant to create objects</param>
-    public GamepadSystem(IEventQueue queue, IServiceProvider provider)
+    public GamepadSystem(IEventQueue queue)
     {
-      _handlers = new Dictionary<PlayerIndex, GamePadHandler>()
-      {
-        { PlayerIndex.One, ActivatorUtilities.CreateInstance<GamePadHandler>(provider, queue) },
-        { PlayerIndex.Two, ActivatorUtilities.CreateInstance<GamePadHandler>(provider, queue) },
-        { PlayerIndex.Three, ActivatorUtilities.CreateInstance<GamePadHandler>(provider, queue) },
-        { PlayerIndex.Four, ActivatorUtilities.CreateInstance<GamePadHandler>(provider, queue) }
-      };
+      _handlers = new GamePadHandler[_players.Length];
+      for (var i = 0; i < _handlers.Length; ++i)
+        _handlers[i] = new GamePadHandler(queue, _players[i]);
     }
 
     /// <inheritdoc />
     public void OnUpdate()
     {
-      var items = _handlers.ToArray();
-      for (var i = 0; i < items.Length; ++i)
+      for (var i = 0; i < _handlers.Length; ++i)
       {
-        var pair = items[i];
-        var capabilities = GamePad.GetCapabilities(pair.Key);
-        if (capabilities.IsConnected)
-        {
-          var state = GamePad.GetState(pair.Key);
-          pair.Value.HandleButtons(state, pair.Key);
-          pair.Value.HandleTriggerEvents(state, pair.Key);
-          pair.Value.HandleStickEvents(state, pair.Key);
-        }
+        var state = GetState(_players[i]);
+        if (state.IsConnected)
+          _handlers[i].Handle(state);
       }
     }
 
     /// <summary>
-    /// Helper class is meant to handle the pressed events and hold previous states to pass with events
+    /// Reads the current state of a gamepad, override to supply input from somewhere other than the gamepads
+    /// </summary>
+    /// <param name="index">The gamepad to read</param>
+    /// <returns>Will return the gamepad state for this frame</returns>
+    protected virtual GamePadState GetState(PlayerIndex index) => GamePad.GetState(index);
+
+    /// <summary>
+    /// Tracks the previous state of one gamepad and sends events when it changes
     /// </summary>
     private class GamePadHandler
     {
       /// <summary>
-      /// The collection of button event presses that we should keep track of
+      /// Every button, walked each frame
       /// </summary>
-      private readonly Dictionary<GamePadButtonEvent.ButtonType, bool> _pressed;
+      private static readonly GamePadButtonEvent.ButtonType[] _buttons = EnumHelper.Values<GamePadButtonEvent.ButtonType>();
 
       /// <summary>
-      /// The previous trigger from last frame
+      /// Every trigger, walked each frame
       /// </summary>
-      private readonly Dictionary<GamePadTriggerEvent.TriggerType, float> _triggers;
+      private static readonly GamePadTriggerEvent.TriggerType[] _triggerTypes = EnumHelper.Values<GamePadTriggerEvent.TriggerType>();
 
       /// <summary>
-      /// The previous stick from last frame
+      /// Every stick, walked each frame
       /// </summary>
-      private readonly Dictionary<GamePadStickEvent.ThumbStickType, Vector2> _sticks;
+      private static readonly GamePadStickEvent.ThumbStickType[] _stickTypes = EnumHelper.Values<GamePadStickEvent.ThumbStickType>();
+
+      /// <summary>
+      /// Whether each button was down last frame
+      /// </summary>
+      private readonly bool[] _pressed = new bool[_buttons.Length];
+
+      /// <summary>
+      /// The value of each trigger last frame
+      /// </summary>
+      private readonly float[] _triggers = new float[_triggerTypes.Length];
+
+      /// <summary>
+      /// The value of each stick last frame
+      /// </summary>
+      private readonly Vector2[] _sticks = new Vector2[_stickTypes.Length];
 
       /// <summary>
       /// The current event queue that should process events
@@ -87,92 +95,80 @@ namespace BlueJay.Common.Systems
       private readonly IEventQueue _queue;
 
       /// <summary>
-      /// Constructor is meant to build out the handler and setup all the data points needed to be listened on
+      /// The gamepad this handler tracks
       /// </summary>
-      /// <param name="queue">The current event queue we need to work with</param>
-      public GamePadHandler(IEventQueue queue)
+      private readonly PlayerIndex _index;
+
+      /// <summary>
+      /// Constructor to build out the handler for one gamepad
+      /// </summary>
+      /// <param name="queue">The event queue we will be dispatching events too</param>
+      /// <param name="index">The gamepad this handler tracks</param>
+      public GamePadHandler(IEventQueue queue, PlayerIndex index)
       {
         _queue = queue;
-        _pressed = EnumHelper.GenerateEnumDictionary<GamePadButtonEvent.ButtonType, bool>(false);
-        _triggers = EnumHelper.GenerateEnumDictionary<GamePadTriggerEvent.TriggerType, float>(0f);
-        _sticks = EnumHelper.GenerateEnumDictionary<GamePadStickEvent.ThumbStickType, Vector2>(Vector2.Zero);
+        _index = index;
       }
 
       /// <summary>
-      /// Helper method is meant to handle buttons that changed on this frame based on the last
+      /// Sends the events for everything that changed since the last frame
       /// </summary>
-      /// <param name="state">The current game pad state we are working with</param>
-      /// <param name="index">The player index we are working with</param>
-      public void HandleButtons(GamePadState state, PlayerIndex index)
+      /// <param name="state">The gamepad state for this frame</param>
+      public void Handle(GamePadState state)
       {
-        var list = _pressed.ToArray();
-        for (var i = 0; i < list.Length; ++i)
+        HandleButtons(state);
+        HandleTriggers(state);
+        HandleSticks(state);
+      }
+
+      private void HandleButtons(GamePadState state)
+      {
+        var sendDown = _queue.HasListeners<GamePadButtonDownEvent>();
+        var sendUp = _queue.HasListeners<GamePadButtonUpEvent>();
+        for (var i = 0; i < _buttons.Length; ++i)
         {
-          var pair = list[i];
-          var btnState = GetButtonState(state, pair.Key);
-          if (btnState == ButtonState.Pressed && !pair.Value)
-          {
-            _queue.DispatchEvent(new GamePadButtonDownEvent() { Type = pair.Key, Index = index });
-            _pressed[pair.Key] = true;
-          }
-          else if (btnState == ButtonState.Released && pair.Value)
-          {
-            _queue.DispatchEvent(new GamePadButtonUpEvent() { Type = pair.Key, Index = index });
-            _pressed[pair.Key] = false;
-          }
+          var down = GetButtonState(state, _buttons[i]) == ButtonState.Pressed;
+          var wasDown = _pressed[i];
+          _pressed[i] = down;
+
+          if (down && !wasDown && sendDown)
+            _queue.DispatchEvent(new GamePadButtonDownEvent() { Type = _buttons[i], Index = _index });
+          else if (!down && wasDown && sendUp)
+            _queue.DispatchEvent(new GamePadButtonUpEvent() { Type = _buttons[i], Index = _index });
         }
       }
 
-      /// <summary>
-      /// Handler is meant to work with stick events and process them based on the last frame
-      /// </summary>
-      /// <param name="state">The current game pad state we are working with</param>
-      /// <param name="index">The player index we are working with</param>
-      public void HandleStickEvents(GamePadState state, PlayerIndex index)
+      private void HandleTriggers(GamePadState state)
       {
-        var list = _sticks.ToArray();
-        for (var i = 0; i < list.Length; ++i)
+        var send = _queue.HasListeners<GamePadTriggerEvent>();
+        for (var i = 0; i < _triggerTypes.Length; ++i)
         {
-          var pair = list[i];
-          var stickState = GetStickState(state, pair.Key);
-          _queue.DispatchEvent(new GamePadStickEvent()
+          var value = GetTriggerState(state, _triggerTypes[i]);
+          if (value != _triggers[i])
           {
-            Value = stickState,
-            PreviousValue = pair.Value,
-            Type = pair.Key,
-            Index = index
-          });
-          _sticks[pair.Key] = stickState;
-        }
-      }
-
-      /// <summary>
-      /// Handler is meant to work with the trigger events and process them based on the last frame
-      /// </summary>
-      /// <param name="state">The current game pad state we are working with</param>
-      /// <param name="index">The player index we are working with</param>
-      public void HandleTriggerEvents(GamePadState state, PlayerIndex index)
-      {
-        var list = _triggers.ToArray();
-        for (var i = 0; i < list.Length; ++i)
-        {
-          var pair = list[i];
-          var stickState = GetTriggerState(state, pair.Key);
-          if (stickState != pair.Value)
-          {
-            _queue.DispatchEvent(new GamePadTriggerEvent() { Value = stickState, PreviousValue = pair.Value, Type = pair.Key, Index = index });
-            _triggers[pair.Key] = stickState;
+            if (send)
+              _queue.DispatchEvent(new GamePadTriggerEvent() { Value = value, PreviousValue = _triggers[i], Type = _triggerTypes[i], Index = _index });
+            _triggers[i] = value;
           }
         }
       }
 
-      /// <summary>
-      /// Getter to give one location to load all the buttons in the gamepad state
-      /// </summary>
-      /// <param name="state">The current game pad state we are working with</param>
-      /// <param name="type">The enumeration type that is meant to lookup the data point</param>
-      /// <returns>Will return the current button state for the given type</returns>
-      private ButtonState GetButtonState(GamePadState state, GamePadButtonEvent.ButtonType type)
+      private void HandleSticks(GamePadState state)
+      {
+        var send = _queue.HasListeners<GamePadStickEvent>();
+        for (var i = 0; i < _stickTypes.Length; ++i)
+        {
+          var value = GetStickState(state, _stickTypes[i]);
+          if (value != _sticks[i])
+          {
+            if (send)
+              _queue.DispatchEvent(new GamePadStickEvent() { Value = value, PreviousValue = _sticks[i], Type = _stickTypes[i], Index = _index });
+            _sticks[i] = value;
+          }
+        }
+      }
+
+      private static ButtonState GetButtonState(GamePadState state, GamePadButtonEvent.ButtonType type)
       {
         switch (type)
         {
@@ -195,13 +191,7 @@ namespace BlueJay.Common.Systems
         throw new ArgumentException("The enum type was not defined in the switch", nameof(type));
       }
 
-      /// <summary>
-      /// Getter for grabbing the trigger state based on the type given
-      /// </summary>
-      /// <param name="state">The current game pad state we are working with</param>
-      /// <param name="type">The enumeration type that is meant to lookup the data point</param>
-      /// <returns>Will give the current trigger float value for this frame</returns>
-      private float GetTriggerState(GamePadState state, GamePadTriggerEvent.TriggerType type)
+      private static float GetTriggerState(GamePadState state, GamePadTriggerEvent.TriggerType type)
       {
         switch (type)
         {
@@ -211,13 +201,7 @@ namespace BlueJay.Common.Systems
         throw new ArgumentException("The enum type was not defined in the switch", nameof(type));
       }
 
-      /// <summary>
-      /// Getter is meant to lookup the stick location based on the type given
-      /// </summary>
-      /// <param name="state">The current game pad state we are working with</param>
-      /// <param name="type">The enumeration type that is meant to lookup the data point</param>
-      /// <returns>Will return the current stick state based on the enumeration type</returns>
-      private Vector2 GetStickState(GamePadState state, GamePadStickEvent.ThumbStickType type)
+      private static Vector2 GetStickState(GamePadState state, GamePadStickEvent.ThumbStickType type)
       {
         switch (type)
         {

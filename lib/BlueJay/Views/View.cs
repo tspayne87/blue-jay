@@ -20,6 +20,11 @@ namespace BlueJay.Views
     private IServiceScope? _scope;
 
     /// <summary>
+    /// The scope's event processor, resolved once so frames do not look it up
+    /// </summary>
+    private IEventProcessor? _processor;
+
+    /// <summary>
     /// Getter to get the current service provider based on the scope
     /// </summary>
     protected IServiceProvider? ServiceProvider => _scope?.ServiceProvider;
@@ -34,6 +39,7 @@ namespace BlueJay.Views
       if (_scope != null) throw new InvalidOperationException("The view has already been initialized");
 
       _scope = serviceProvider.CreateScope();
+      _processor = _scope.ServiceProvider.GetRequiredService<IEventProcessor>();
       ConfigureProvider(_scope.ServiceProvider);
 
       _scope.ServiceProvider.AddEventListener<DrawEventListener, DrawEvent>();
@@ -50,7 +56,7 @@ namespace BlueJay.Views
     /// </summary>
     public virtual void Draw()
     {
-      ServiceProvider?.GetRequiredService<IEventProcessor>().Draw();
+      _processor?.Draw();
     }
 
 
@@ -59,7 +65,7 @@ namespace BlueJay.Views
     /// </summary>
     public virtual void Update()
     {
-      ServiceProvider?.GetRequiredService<IEventProcessor>().Update();
+      _processor?.Update();
     }
 
     /// <summary>
@@ -67,7 +73,7 @@ namespace BlueJay.Views
     /// </summary>
     public void Activate()
     {
-      ServiceProvider?.GetRequiredService<IEventProcessor>().Activate();
+      _processor?.Activate();
     }
 
     /// <summary>
@@ -75,7 +81,7 @@ namespace BlueJay.Views
     /// </summary>
     public void Deactivate()
     {
-      ServiceProvider?.GetRequiredService<IEventProcessor>().Deactivate();
+      _processor?.Deactivate();
     }
 
     /// <summary>
@@ -83,7 +89,7 @@ namespace BlueJay.Views
     /// </summary>
     public void Exit()
     {
-      ServiceProvider?.GetRequiredService<IEventProcessor>().Exit();
+      _processor?.Exit();
     }
 
     /// <summary>
@@ -113,6 +119,7 @@ namespace BlueJay.Views
     {
       if (disposing)
       {
+        _processor = null;
         _scope?.Dispose();
         _scope = null;
       }

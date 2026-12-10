@@ -13,7 +13,7 @@ namespace BlueJay.EventListeners
     /// <summary>
     /// The current system being processed
     /// </summary>
-    private readonly ISystem _system;
+    private readonly IUpdateSystem? _system;
 
     /// <summary>
     /// Constructor to build out the update event
@@ -21,7 +21,7 @@ namespace BlueJay.EventListeners
     /// <param name="system">The current system being processed</param>
     public UpdateEventListener(ISystem system)
     {
-      _system = system;
+      _system = system as IUpdateSystem; // Checked once here rather than every frame
     }
 
     /// <summary>
@@ -31,8 +31,7 @@ namespace BlueJay.EventListeners
     public override void Process(IEvent<UpdateEvent> evt)
     {
       // Call On update if system has an on update event
-      if (_system is IUpdateSystem)
-        ((IUpdateSystem)_system).OnUpdate();
+      _system?.OnUpdate();
     }
   }
 }

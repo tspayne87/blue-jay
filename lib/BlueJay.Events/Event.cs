@@ -6,7 +6,7 @@ namespace BlueJay.Events
   /// The event object that will be sent when an event is triggered
   /// </summary>
   /// <typeparam name="TData">The data that is sent from the triggered event</typeparam>
-  internal class Event<T> : IEvent<T>, IInternalEvent
+  internal class Event<T> : IEvent<T>, IInternalEvent, IDisposable
   {
     /// <summary>
     /// The data that comes along with the event
@@ -63,6 +63,21 @@ namespace BlueJay.Events
     public void StopPropagation()
     {
       IsComplete = true;
+    }
+
+    /// <summary>
+    /// Cancels the event so it is not processed, returned from dispatch so cancelling does not need another object
+    /// </summary>
+    public void Dispose() => IsCancelled = true;
+
+    /// <summary>
+    /// Resets the event so the queue can send the same instance again, used for the lifecycle events
+    /// </summary>
+    internal void Reset()
+    {
+      IsComplete = false;
+      IsCancelled = false;
+      Timeout = 0;
     }
   }
 }

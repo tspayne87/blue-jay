@@ -1,22 +1,29 @@
-﻿using BlueJay.Component.System.Interfaces;
-using BlueJay.Events.Interfaces;
 using BlueJay.Common.Events.Mouse;
+using BlueJay.Component.System.Interfaces;
+using BlueJay.Events.Interfaces;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using static BlueJay.Common.Events.Mouse.MouseEvent;
-using BlueJay.Component.System;
 
 namespace BlueJay.Common.Systems
 {
   /// <summary>
-  /// The mouse system that is meant to trigger events out to the systems
+  /// The mouse system that is meant to trigger events out of the mouse state
   /// </summary>
+  /// <remarks>
+  /// Events are only created when something listens for them, so the system does not allocate otherwise.
+  /// </remarks>
   public class MouseSystem : IUpdateSystem
   {
     /// <summary>
-    /// The collection of button event presses that we should keep track of
+    /// Every mouse button, walked each frame
     /// </summary>
-    private readonly Dictionary<ButtonType, bool> _pressed;
+    private static readonly ButtonType[] _buttons = EnumHelper.Values<ButtonType>();
+
+    /// <summary>
+    /// Whether each button in <see cref="_buttons"/> was down last frame
+    /// </summary>
+    private readonly bool[] _pressed;
 
     /// <summary>
     /// The current event queue that should process events
@@ -24,20 +31,14 @@ namespace BlueJay.Common.Systems
     private readonly IEventQueue _queue;
 
     /// <summary>
-    /// The previous position that was processed the last frame
+    /// The previous position of the mouse
     /// </summary>
     private Point PreviousPosition { get; set; }
 
     /// <summary>
-    /// The previous scroll wheel value to determine if an event needs to fire
+    /// The previous scroll wheel value
     /// </summary>
     private int PreviousScrollWheelValue { get; set; }
-
-    /// <inheritdoc />
-    public AddonKey Key => AddonKey.None;
-
-    /// <inheritdoc />
-    public List<string> Layers => new List<string>();
 
     /// <summary>
     /// Constructor is meant to initialize the mouse system so we can start processing the mouse events to the system
@@ -46,7 +47,7 @@ namespace BlueJay.Common.Systems
     public MouseSystem(IEventQueue queue)
     {
       _queue = queue;
-      _pressed = EnumHelper.GenerateEnumDictionary<ButtonType, bool>(false);
+      _pressed = new bool[_buttons.Length];
 
       PreviousPosition = Point.Zero;
       PreviousScrollWheelValue = 0;
@@ -55,29 +56,27 @@ namespace BlueJay.Common.Systems
     /// <inheritdoc />
     public void OnUpdate()
     {
-      // Get the current moust state to process
-      var state = Mouse.GetState();
+      // Get the current mouse state to process
+      var state = GetState();
 
       // Handle all the mouse up and down events based on the button pressed
-      var list = _pressed.ToArray();
-      for(var i = 0; i < list.Length; ++i)
+      var sendDown = _queue.HasListeners<MouseDownEvent>();
+      var sendUp = _queue.HasListeners<MouseUpEvent>();
+      for (var i = 0; i < _buttons.Length; ++i)
       {
-        var pair = list[i];
-        var btnState = GetState(state, pair.Key);
-        if (btnState == ButtonState.Pressed && !pair.Value)
-        {
-          _queue.DispatchEvent(new MouseDownEvent() { Position = state.Position, Button = pair.Key });
-          _pressed[pair.Key] = true;
-        }
-        else if (btnState == ButtonState.Released && pair.Value)
-        {
-          _queue.DispatchEvent(new MouseUpEvent() { Position = state.Position, Button = pair.Key });
-          _pressed[pair.Key] = false;
-        }
+        var button = _buttons[i];
+        var down = GetButtonState(state, button) == ButtonState.Pressed;
+        var wasDown = _pressed[i];
+        _pressed[i] = down;
+
+        if (down && !wasDown && sendDown)
+          _queue.DispatchEvent(new MouseDownEvent() { Position = state.Position, Button = button });
+        else if (!down && wasDown && sendUp)
+          _queue.DispatchEvent(new MouseUpEvent() { Position = state.Position, Button = button });
       }
 
       // Trigger event for when the mouse moves
-      if (PreviousPosition != state.Position)
+      if (PreviousPosition != state.Position && _queue.HasListeners<MouseMoveEvent>())
       {
         ButtonType? key = null;
         if (state.LeftButton == ButtonState.Pressed) key = ButtonType.Left;
@@ -89,7 +88,7 @@ namespace BlueJay.Common.Systems
       }
 
       // Trigger event for scroll wheel
-      if (PreviousScrollWheelValue != state.ScrollWheelValue)
+      if (PreviousScrollWheelValue != state.ScrollWheelValue && _queue.HasListeners<ScrollEvent>())
       {
         _queue.DispatchEvent(new ScrollEvent() { PreviousScrollWheelValue = PreviousScrollWheelValue, ScrollWheelValue = state.ScrollWheelValue, Position = state.Position });
       }
@@ -100,14 +99,20 @@ namespace BlueJay.Common.Systems
     }
 
     /// <summary>
-    /// Get the current button state based on the enum type given
+    /// Reads the current mouse state, override to supply input from somewhere other than the mouse
     /// </summary>
-    /// <param name="state">The current mouse state we are processing</param>
-    /// <param name="type">The enum button type we need to look up</param>
-    /// <returns>Will return the button state</returns>
-    private ButtonState GetState(MouseState state, ButtonType type)
+    /// <returns>Will return the mouse state for this frame</returns>
+    protected virtual MouseState GetState() => Mouse.GetState();
+
+    /// <summary>
+    /// Helper method to get the state of a button
+    /// </summary>
+    /// <param name="state">The current mouse state</param>
+    /// <param name="type">The button we are checking</param>
+    /// <returns>Will return the state of the button</returns>
+    private static ButtonState GetButtonState(MouseState state, ButtonType type)
     {
-      switch(type)
+      switch (type)
       {
         case ButtonType.Left: return state.LeftButton;
         case ButtonType.Middle: return state.MiddleButton;

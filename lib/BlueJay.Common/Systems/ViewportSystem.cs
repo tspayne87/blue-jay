@@ -28,12 +28,6 @@ namespace BlueJay.Common.Systems
     /// </summary>
     private Size _previous;
 
-    /// <inheritdoc />
-    public AddonKey Key => AddonKey.None;
-
-    /// <inheritdoc />
-    public List<string> Layers => new List<string>();
-
     /// <summary>
     /// Constructor is meant to assign defaults and inject the graphic device
     /// </summary>

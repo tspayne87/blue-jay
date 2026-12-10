@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using BlueJay.Events;
 using BlueJay.Common.Addons;
 using BlueJay.Component.System.Events;
 using BlueJay.Component.System.Interfaces;
@@ -11,6 +13,18 @@ namespace BlueJay.Component.System.Test
   [Collection("KeyHelper Tests")]
   public class EntityTests
   {
+    /// <summary>
+    /// A mocked queue that reports listeners for the addon events, so the entity dispatches them
+    /// </summary>
+    private static Mock<IEventQueue> ListeningQueue()
+    {
+      var events = new Mock<IEventQueue>();
+      events.Setup(x => x.HasListeners<AddAddonEvent>()).Returns(true);
+      events.Setup(x => x.HasListeners<RemoveAddonEvent>()).Returns(true);
+      events.Setup(x => x.HasListeners<UpdateAddonEvent>()).Returns(true);
+      return events;
+    }
+
     public EntityTests()
     {
       KeyHelper.SetNext(AddonKey.One);
@@ -22,7 +36,7 @@ namespace BlueJay.Component.System.Test
       var vector = new Vector2(15, 10);
       var layers = new Mock<ILayers>();
       var layer = new Mock<ILayer>();
-      var events = new Mock<IEventQueue>();
+      var events = ListeningQueue();
 
       layers.Setup(x => x[It.IsAny<string>()])
         .Returns(layer.Object);
@@ -46,7 +60,7 @@ namespace BlueJay.Component.System.Test
       var vector = new Vector2(15, 10);
       var layers = new Mock<ILayers>();
       var layer = new Mock<ILayer>();
-      var events = new Mock<IEventQueue>();
+      var events = ListeningQueue();
 
       layers.Setup(x => x[It.IsAny<string>()])
         .Returns(layer.Object);
@@ -78,7 +92,7 @@ namespace BlueJay.Component.System.Test
       var vector = new Vector2(15, 10);
       var layers = new Mock<ILayers>();
       var layer = new Mock<ILayer>();
-      var events = new Mock<IEventQueue>();
+      var events = ListeningQueue();
 
       layers.Setup(x => x[It.IsAny<string>()])
         .Returns(layer.Object);
@@ -106,7 +120,7 @@ namespace BlueJay.Component.System.Test
       var vector = new Vector2(15, 10);
       var layers = new Mock<ILayers>();
       var layer = new Mock<ILayer>();
-      var events = new Mock<IEventQueue>();
+      var events = ListeningQueue();
 
       layers.Setup(x => x[It.IsAny<string>()])
         .Returns(layer.Object);
@@ -139,7 +153,7 @@ namespace BlueJay.Component.System.Test
     {
       var vector = new Vector2(15, 10);
       var layers = new Mock<ILayers>();
-      var events = new Mock<IEventQueue>();
+      var events = ListeningQueue();
 
       var entity = new Entity(events.Object);
 
@@ -170,7 +184,7 @@ namespace BlueJay.Component.System.Test
     {
       var vector = new Vector2(15, 10);
       var layers = new Mock<ILayers>();
-      var events = new Mock<IEventQueue>();
+      var events = ListeningQueue();
 
       var entity = new Entity(events.Object);
 
@@ -184,7 +198,7 @@ namespace BlueJay.Component.System.Test
     [Fact]
     public void AddonsArePassedByValue()
     {
-      var events = new Mock<IEventQueue>();
+      var events = ListeningQueue();
       var entity = new Entity(events.Object);
       var start = new Vector2(1, 1);
 
@@ -218,7 +232,7 @@ namespace BlueJay.Component.System.Test
     {
       var updateEvents = new List<UpdateAddonEvent>();
       var removeEvents = new List<RemoveAddonEvent>();
-      var events = new Mock<IEventQueue>();
+      var events = ListeningQueue();
       events.Setup(x => x.DispatchEvent(It.IsAny<UpdateAddonEvent>(), It.IsAny<object?>()))
         .Callback<UpdateAddonEvent, object?>((evt, _) => updateEvents.Add(evt));
       events.Setup(x => x.DispatchEvent(It.IsAny<RemoveAddonEvent>(), It.IsAny<object?>()))
@@ -246,7 +260,7 @@ namespace BlueJay.Component.System.Test
     public void Contains()
     {
       var layers = new Mock<ILayers>();
-      var events = new Mock<IEventQueue>();
+      var events = ListeningQueue();
 
       var entity = new Entity(events.Object);
 
@@ -300,6 +314,96 @@ namespace BlueJay.Component.System.Test
       {
         Entity.MissingAddonWarning = original;
       }
+    }
+
+    [Fact]
+    public void AddonEventsAreNotCreatedWithoutListeners()
+    {
+      var events = new Mock<IEventQueue>();
+      var entity = new Entity(events.Object);
+
+      entity.Add(new PositionAddon(Vector2.Zero));
+      entity.Update(new PositionAddon(Vector2.One));
+      entity.Remove<PositionAddon>();
+
+      events.Verify(x => x.DispatchEvent(It.IsAny<AddAddonEvent>(), It.IsAny<object?>()), Times.Never());
+      events.Verify(x => x.DispatchEvent(It.IsAny<UpdateAddonEvent>(), It.IsAny<object?>()), Times.Never());
+      events.Verify(x => x.DispatchEvent(It.IsAny<RemoveAddonEvent>(), It.IsAny<object?>()), Times.Never());
+    }
+
+    [Fact]
+    public void ReadingAndUpdatingAddonsDoesNotAllocateWithoutListeners()
+    {
+      // A real queue, a mocked one allocates on every call
+      var queue = new ServiceCollection()
+        .AddSingleton<BlueJay.Core.Interfaces.IDeltaService>(new BlueJay.Core.DeltaService())
+        .AddBlueJayEvents()
+        .BuildServiceProvider()
+        .CreateScope()
+        .ServiceProvider
+        .GetRequiredService<IEventQueue>();
+      var entity = new Entity(queue);
+      entity.Add(new PositionAddon(Vector2.Zero));
+      entity.Add(new SizeAddon(1, 1));
+
+      // Warm up so first call JIT work is not counted
+      entity.Update(entity.GetAddon<PositionAddon>());
+      entity.TryGetAddon<SizeAddon>(out _);
+
+      var before = GC.GetAllocatedBytesForCurrentThread();
+      for (var i = 0; i < 100; ++i)
+      {
+        var pa = entity.GetAddon<PositionAddon>();
+        pa.Position += Vector2.One;
+        entity.Update(pa);
+        entity.TryGetAddon<SizeAddon>(out _);
+      }
+      Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void LookupsStayCorrectAfterRemovingAddonsFromTheMiddle()
+    {
+      var entity = new Entity(new Mock<IEventQueue>().Object);
+      entity.Add(new PositionAddon(new Vector2(1, 1)));
+      entity.Add(new SizeAddon(2, 2));
+      entity.Add(new ColorAddon(Color.Red));
+      entity.Add(new VelocityAddon(new Vector2(4, 4)));
+
+      Assert.True(entity.Remove<SizeAddon>());
+      Assert.True(entity.Remove<PositionAddon>());
+
+      Assert.False(entity.TryGetAddon<SizeAddon>(out _));
+      Assert.False(entity.TryGetAddon<PositionAddon>(out _));
+      Assert.Equal(Color.Red, entity.GetAddon<ColorAddon>().Color);
+      Assert.Equal(new Vector2(4, 4), entity.GetAddon<VelocityAddon>().Velocity);
+      Assert.True(entity.Contains<ColorAddon, VelocityAddon>());
+      Assert.False(entity.Contains<SizeAddon>());
+
+      // Adding back after removal reuses the freed slots correctly
+      Assert.True(entity.Add(new SizeAddon(9, 9)));
+      Assert.Equal(9, entity.GetAddon<SizeAddon>().Size.Width);
+      Assert.Equal(Color.Red, entity.GetAddon<ColorAddon>().Color);
+      Assert.Equal(3, entity.GetAddons(KeyHelper.Create<ColorAddon, VelocityAddon, SizeAddon>()).Count());
+    }
+
+    [Fact]
+    public void ManyAddonsGrowStorage()
+    {
+      var entity = new Entity(new Mock<IEventQueue>().Object);
+      entity.Add(new PositionAddon(Vector2.One));
+      entity.Add(new SizeAddon(1, 1));
+      entity.Add(new ColorAddon(Color.Blue));
+      entity.Add(new BoundsAddon(0, 0, 1, 1));
+      entity.Add(new DebugAddon());
+      entity.Add(new FrameAddon(1, 1));
+      entity.Add(new SpriteEffectsAddon());
+      entity.Add(new VelocityAddon(Vector2.One));
+      entity.Add(new SpriteSheetAddon(1, 1));
+
+      Assert.Equal(Vector2.One, entity.GetAddon<PositionAddon>().Position);
+      Assert.Equal(Color.Blue, entity.GetAddon<ColorAddon>().Color);
+      Assert.True(entity.TryGetAddon<SpriteSheetAddon>(out _));
     }
   }
 }

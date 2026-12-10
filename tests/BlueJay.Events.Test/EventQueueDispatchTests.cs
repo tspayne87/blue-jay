@@ -244,6 +244,74 @@ namespace BlueJay.Events.Test
     }
 
     [Fact]
+    public void AFrameDoesNotAllocate()
+    {
+      // Real services, mocks allocate on every call
+      var delta = new BlueJay.Core.DeltaService();
+      delta.Advance(TimeSpan.FromMilliseconds(16));
+      var provider = new ServiceCollection()
+        .AddSingleton<IDeltaService>(delta)
+        .AddBlueJayEvents()
+        .BuildServiceProvider()
+        .CreateScope()
+        .ServiceProvider;
+      var queue = provider.GetRequiredService<IEventQueue>();
+      var processor = provider.GetRequiredService<IEventProcessor>();
+
+      var updates = 0;
+      queue.AddEventListener<BlueJay.Events.Lifecycle.UpdateEvent>(x => { ++updates; return true; });
+      queue.AddEventListener<BlueJay.Events.Lifecycle.DrawEvent>(x => true);
+      queue.Timeout(() => { }, int.MaxValue);
+
+      // Warm up so first call JIT work is not counted
+      processor.Update();
+      processor.Draw();
+
+      var before = GC.GetAllocatedBytesForCurrentThread();
+      for (var i = 0; i < 100; ++i)
+      {
+        processor.Update();
+        processor.Draw();
+      }
+
+      Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+      Assert.Equal(101, updates);
+    }
+
+    [Fact]
+    public void CancelledTimeoutDoesNotRun()
+    {
+      _delta.Setup(x => x.Delta).Returns(100);
+      var fired = 0;
+      var timeout = _queue.Timeout(() => ++fired, 200);
+
+      Run();
+      timeout.Dispose();
+      Run();
+      Run();
+
+      Assert.Equal(0, fired);
+    }
+
+    [Fact]
+    public void TimeoutAddedByATimeoutCallbackRunsOnALaterFrame()
+    {
+      _delta.Setup(x => x.Delta).Returns(100);
+      var calls = new List<string>();
+      _queue.Timeout(() =>
+      {
+        calls.Add("first");
+        _queue.Timeout(() => calls.Add("second"));
+      });
+
+      Run();
+      Assert.Equal(new[] { "first" }, calls);
+
+      Run();
+      Assert.Equal(new[] { "first", "second" }, calls);
+    }
+
+    [Fact]
     public void TimeoutRunsOnceAndOthersStillRun()
     {
       _delta.Setup(x => x.Delta).Returns(100);

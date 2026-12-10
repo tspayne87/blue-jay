@@ -21,12 +21,6 @@ namespace BlueJay.Common.Systems
     /// </summary>
     private readonly Color _color;
 
-    /// <inheritdoc />
-    public AddonKey Key => AddonKey.None;
-
-    /// <inheritdoc />
-    public List<string> Layers => new List<string>();
-
     /// <summary>
     /// Constructor to build out the clear system and get it ready to clear on every frame
     /// </summary>

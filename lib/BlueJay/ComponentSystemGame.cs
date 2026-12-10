@@ -33,6 +33,11 @@ namespace BlueJay
     private IServiceProvider? _serviceProvider;
 
     /// <summary>
+    /// The view collection, resolved once the provider is built so frames do not look it up
+    /// </summary>
+    private IViewCollection? _views;
+
+    /// <summary>
     /// The delta service that can be injected by things in the system
     /// </summary>
     private DeltaService _deltaService;
@@ -88,6 +93,7 @@ namespace BlueJay
       ConfigureServices(_serviceCollection);
 
       _serviceProvider = _serviceCollection.BuildServiceProvider();
+      _views = _serviceProvider.GetRequiredService<IViewCollection>();
       ConfigureProvider(_serviceProvider);
     }
 
@@ -98,8 +104,7 @@ namespace BlueJay
     protected override void Update(GameTime gameTime)
     {
       _deltaService.Advance(gameTime.ElapsedGameTime);
-      _serviceProvider?.GetRequiredService<IViewCollection>()
-        .Current?.Update();
+      _views?.Current?.Update();
 
       base.Update(gameTime);
     }
@@ -110,8 +115,7 @@ namespace BlueJay
     /// <param name="gameTime">The current elapsed game time</param>
     protected override void Draw(GameTime gameTime)
     {
-      _serviceProvider?.GetRequiredService<IViewCollection>()
-        .Current?.Draw();
+      _views?.Current?.Draw();
 
       base.Draw(gameTime);
     }
@@ -119,8 +123,7 @@ namespace BlueJay
     /// <inheritdoc />
     protected override void OnActivated(object sender, EventArgs args)
     {
-      _serviceProvider?.GetRequiredService<IViewCollection>()
-        .Current?.Activate();
+      _views?.Current?.Activate();
 
       base.OnActivated(sender, args);
     }
@@ -128,8 +131,7 @@ namespace BlueJay
     /// <inheritdoc />
     protected override void OnDeactivated(object sender, EventArgs args)
     {
-      _serviceProvider?.GetRequiredService<IViewCollection>()
-        .Current?.Deactivate();
+      _views?.Current?.Deactivate();
 
       base.OnDeactivated(sender, args);
     }
@@ -142,6 +144,7 @@ namespace BlueJay
     {
       if (disposing)
       {
+        _views = null;
         (_serviceProvider as IDisposable)?.Dispose();
         _serviceProvider = null;
       }
@@ -152,8 +155,7 @@ namespace BlueJay
     /// <inheritdoc />
     protected override void OnExiting(object sender, ExitingEventArgs args)
     {
-      _serviceProvider?.GetRequiredService<IViewCollection>()
-        .Current?.Exit();
+      _views?.Current?.Exit();
 
       base.OnExiting(sender, args);
     }

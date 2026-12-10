@@ -7,8 +7,19 @@ namespace BlueJay.Core
   /// <summary>
   /// A texture representation of a font that renders areas of the texture for the font itself
   /// </summary>
-  public class TextureFont
+  public partial class TextureFont
   {
+    /// <summary>
+    /// Splits text into words and the whitespace after each word, shared so fitting text does not build a new regex
+    /// </summary>
+    [GeneratedRegex(@"([^\s]+)(\s*)")]
+    private static partial Regex WordPattern();
+
+    /// <summary>
+    /// Index of each character in the alphabet, both cases, so finding a letter does not allocate or search
+    /// </summary>
+    private readonly Dictionary<char, int> _letterIndex;
+
     /// <summary>
     /// The texture of the font face
     /// </summary>
@@ -57,6 +68,15 @@ namespace BlueJay.Core
       _rows = rows;
       _cols = cols;
       _alphabet = alphabet;
+
+      // Match the previous case insensitive search: the first position of a letter in either case wins
+      _letterIndex = new Dictionary<char, int>();
+      for (var i = 0; i < alphabet.Length; ++i)
+      {
+        _letterIndex.TryAdd(alphabet[i], i);
+        _letterIndex.TryAdd(char.ToUpperInvariant(alphabet[i]), i);
+        _letterIndex.TryAdd(char.ToLowerInvariant(alphabet[i]), i);
+      }
     }
 
     /// <summary>
@@ -66,8 +86,9 @@ namespace BlueJay.Core
     /// <returns>The bounds of the letter found, empty if letter was not found</returns>
     public Rectangle GetBounds(char letter)
     {
-      var index = _alphabet.IndexOf(letter.ToString(), StringComparison.OrdinalIgnoreCase);
-      if (index == -1) return Rectangle.Empty;
+      if (!_letterIndex.TryGetValue(letter, out var index)
+        && !_letterIndex.TryGetValue(char.ToUpperInvariant(letter), out index))
+        return Rectangle.Empty;
       return new Rectangle((index % _cols) * Width, (index / _cols) * Height, Width, Height);
     }
 
@@ -79,9 +100,23 @@ namespace BlueJay.Core
     /// <returns>Will return the width and hight of the string</returns>
     public Vector2 MeasureString(string str, int size = 1)
     {
-      var lines = str.Split('\n');
-      var longestString = lines.Select(x => x.Length).Max();
-      return new Vector2(longestString * (Width * size), lines.Count() * (Height * size));
+      // Count lines and the longest line in one pass instead of splitting the string
+      var lines = 1;
+      var longest = 0;
+      var current = 0;
+      foreach (var c in str)
+      {
+        if (c == '\n')
+        {
+          ++lines;
+          current = 0;
+        }
+        else if (++current > longest)
+        {
+          longest = current;
+        }
+      }
+      return new Vector2(longest * (Width * size), lines * (Height * size));
     }
 
     /// <summary>
@@ -95,7 +130,7 @@ namespace BlueJay.Core
     {
       var lines = new List<string>();
       var result = string.Empty;
-      var matches = new Regex(@"([^\s]+)(\s*)").Matches(str);
+      var matches = WordPattern().Matches(str);
       foreach (Match match in matches)
       {
         if (MeasureString(result + match.Groups[1].Value, size).X > width)

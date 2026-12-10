@@ -16,7 +16,35 @@ namespace BlueJay.Core
     /// <summary>
     /// The current position of the camera
     /// </summary>
-    public Vector2 Position { get; set; }
+    private Vector2 _position;
+
+    /// <summary>
+    /// The transform for the current position and zoom, built on first use after they change
+    /// </summary>
+    private Matrix? _transform;
+
+    /// <summary>
+    /// The matrix <see cref="_inverse"/> was built from, so an overridden transform still gets a matching inverse
+    /// </summary>
+    private Matrix _inverseSource;
+
+    /// <summary>
+    /// The cached inverse of <see cref="_inverseSource"/>
+    /// </summary>
+    private Matrix? _inverse;
+
+    /// <summary>
+    /// The current position of the camera
+    /// </summary>
+    public Vector2 Position
+    {
+      get => _position;
+      set
+      {
+        _position = value;
+        _transform = null;
+      }
+    }
 
     /// <summary>
     /// The current zoom of the camera with a clamp so that it does not zoom in or out to much
@@ -24,13 +52,18 @@ namespace BlueJay.Core
     public float Zoom
     {
       get => _zoom;
-      set => _zoom = MathHelper.Clamp(value, 0.35f, 3f);
+      set
+      {
+        _zoom = MathHelper.Clamp(value, 0.35f, 3f);
+        _transform = null;
+      }
     }
 
     /// <summary>
     /// The current transform matrix for this camera
     /// </summary>
-    public virtual Matrix GetTransformMatrix => GetViewMatrix(Vector2.One);
+    /// <remarks>Cached until <see cref="Position"/> or <see cref="Zoom"/> change.</remarks>
+    public virtual Matrix GetTransformMatrix => _transform ??= GetViewMatrix(Vector2.One);
 
     /// <summary>
     /// The view matrix based on the parallax factor
@@ -44,7 +77,16 @@ namespace BlueJay.Core
     /// </summary>
     /// <param name="pos">The current position on the screen</param>
     /// <returns>Will return the current position in the world based on the screen</returns>
-    public Vector2 ToWorld(Vector2 pos) => Vector2.Transform(pos, Matrix.Invert(GetTransformMatrix));
+    public Vector2 ToWorld(Vector2 pos)
+    {
+      var transform = GetTransformMatrix;
+      if (_inverse == null || _inverseSource != transform)
+      {
+        _inverseSource = transform;
+        _inverse = Matrix.Invert(transform);
+      }
+      return Vector2.Transform(pos, _inverse.Value);
+    }
 
     /// <summary>
     /// Convert a vector to the screen based on the world

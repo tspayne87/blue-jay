@@ -19,6 +19,13 @@ namespace BlueJay.Component.System
     private abstract class AddonSlot
     {
       /// <summary>
+      /// The addon type's index from <see cref="AddonTypeIndex{T}"/>, used to keep the slot lookup in step
+      /// </summary>
+      public readonly int TypeIndex;
+
+      protected AddonSlot(int typeIndex) => TypeIndex = typeIndex;
+
+      /// <summary>
       /// Boxes a copy of the stored value, used when an <see cref="IAddon"/> has to leave the entity
       /// </summary>
       public abstract IAddon Copy();
@@ -33,9 +40,24 @@ namespace BlueJay.Component.System
     {
       public T Value;
 
-      public AddonSlot(T value) => Value = value;
+      public AddonSlot(T value) : base(AddonTypeIndex<T>.Value) => Value = value;
 
       public override IAddon Copy() => Value;
+    }
+
+    /// <summary>
+    /// Counter that hands out a permanent small index to each addon type
+    /// </summary>
+    private static int _nextTypeIndex = -1;
+
+    /// <summary>
+    /// A permanent index per addon type used to find its slot without scanning, unlike addon keys this is never reset
+    /// </summary>
+    /// <typeparam name="T">The addon type</typeparam>
+    private static class AddonTypeIndex<T>
+      where T : struct, IAddon
+    {
+      public static readonly int Value = Interlocked.Increment(ref _nextTypeIndex);
     }
 
     /// <summary>
@@ -44,14 +66,24 @@ namespace BlueJay.Component.System
     private readonly IEventQueue _eventQueue;
 
     /// <summary>
-    /// The list of addons that are bound to this entity
+    /// The addons that are bound to this entity, only the first <see cref="_count"/> slots are used
     /// </summary>
     private AddonSlot[] _addons;
 
     /// <summary>
-    /// The list of addon keys meant to be a quick lookup for the addons
+    /// The addon keys for each slot, meant to be a quick lookup for the addons
     /// </summary>
     private AddonKey[] _addonKeys;
+
+    /// <summary>
+    /// The number of addons on this entity
+    /// </summary>
+    private int _count;
+
+    /// <summary>
+    /// Maps an addon type index to its slot plus one, zero means the entity does not have that addon
+    /// </summary>
+    private byte[] _slotByType;
 
     /// <summary>
     /// The id based on the addons in this entity
@@ -81,28 +113,43 @@ namespace BlueJay.Component.System
       _addonsId = AddonKey.None;
       _addons = [];
       _addonKeys = [];
+      _slotByType = [];
       Active = true;
       Layer = string.Empty;
     }
 
     #region Lifecycle Methods
     /// <inheritdoc />
+    /// <remarks>Addon events are only created when something listens for them, so they cost nothing otherwise.</remarks>
     public bool Add<T>(T addon)
       where T : struct, IAddon
     {
       var key = KeyHelper.Create<T>();
-      if (!_addonsId.ContainsAny(key))
-      {
-        Array.Resize(ref _addons, _addons.Length + 1);
-        Array.Resize(ref _addonKeys, _addonKeys.Length + 1);
-        _addons[_addons.Length - 1] = new AddonSlot<T>(addon);
-        _addonKeys[_addons.Length - 1] = key;
-        _addonsId |= key;
+      if (_addonsId.ContainsAny(key))
+        return false;
 
-        _eventQueue.DispatchEvent(new AddAddonEvent(addon), this);
-        return true;
+      if (_count == _addons.Length)
+      {
+        var capacity = _addons.Length == 0 ? 4 : _addons.Length * 2;
+        Array.Resize(ref _addons, capacity);
+        Array.Resize(ref _addonKeys, capacity);
       }
-      return false;
+      if (_count == byte.MaxValue)
+        throw new InvalidOperationException($"An entity can not have more than {byte.MaxValue - 1} addons");
+
+      var typeIndex = AddonTypeIndex<T>.Value;
+      if (typeIndex >= _slotByType.Length)
+        Array.Resize(ref _slotByType, Math.Max(typeIndex + 1, _slotByType.Length * 2));
+
+      _addons[_count] = new AddonSlot<T>(addon);
+      _addonKeys[_count] = key;
+      _slotByType[typeIndex] = (byte)(_count + 1);
+      ++_count;
+      _addonsId |= key;
+
+      if (_eventQueue.HasListeners<AddAddonEvent>())
+        _eventQueue.DispatchEvent(new AddAddonEvent(addon), this);
+      return true;
     }
 
     /// <inheritdoc />
@@ -114,40 +161,45 @@ namespace BlueJay.Component.System
       where T : struct, IAddon
     {
       var index = IndexOf<T>();
-      if (index != -1)
+      if (index == -1)
+        return false;
+
+      var removed = _addons[index];
+      _slotByType[removed.TypeIndex] = 0;
+
+      --_count;
+      for (var i = index; i < _count; ++i)
       {
-        var addon = _addons[index].Copy();
-        for (var i = index + 1; i < _addons.Length; ++i)
-        {
-          _addons[i - 1] = _addons[i];
-          _addonKeys[i - 1] = _addonKeys[i];
-        }
-        Array.Resize(ref _addons, _addons.Length - 1);
-        Array.Resize(ref _addonKeys, _addonKeys.Length - 1);
-
-        _addonsId = AddonKey.None;
-        for (var i = 0; i < _addonKeys.Length; ++i)
-          _addonsId |= _addonKeys[i];
-
-        _eventQueue.DispatchEvent(new RemoveAddonEvent(addon), this);
-        return true;
+        _addons[i] = _addons[i + 1];
+        _addonKeys[i] = _addonKeys[i + 1];
+        _slotByType[_addons[i].TypeIndex] = (byte)(i + 1);
       }
-      return false;
+      _addons[_count] = null!; // Release the slot so it can be collected
+      _addonKeys[_count] = AddonKey.None;
+
+      _addonsId = AddonKey.None;
+      for (var i = 0; i < _count; ++i)
+        _addonsId |= _addonKeys[i];
+
+      if (_eventQueue.HasListeners<RemoveAddonEvent>())
+        _eventQueue.DispatchEvent(new RemoveAddonEvent(removed.Copy()), this);
+      return true;
     }
 
     /// <inheritdoc />
+    /// <remarks>Addon events are only created when something listens for them, so they cost nothing otherwise.</remarks>
     public bool Update<T>(T addon)
       where T : struct, IAddon
     {
       var index = IndexOf<T>();
-      if (index != -1)
-      {
-        // Copy the value into the slot, the caller's struct stays independent from the stored one
-        ((AddonSlot<T>)_addons[index]).Value = addon;
+      if (index == -1)
+        return false;
+
+      // Copy the value into the slot, the caller's struct stays independent from the stored one
+      SlotAt<T>(index).Value = addon;
+      if (_eventQueue.HasListeners<UpdateAddonEvent>())
         _eventQueue.DispatchEvent(new UpdateAddonEvent(addon), this);
-        return true;
-      }
-      return false;
+      return true;
     }
 
     /// <inheritdoc />
@@ -167,7 +219,7 @@ namespace BlueJay.Component.System
     /// <inheritdoc />
     public IEnumerable<IAddon> GetAddons(AddonKey key)
     {
-      for (var i = 0; i < _addons.Length; ++i)
+      for (var i = 0; i < _count; ++i)
       {
         if (key.ContainsAll(_addonKeys[i]))
         {
@@ -186,7 +238,7 @@ namespace BlueJay.Component.System
         WarnMissingInDebug<T>();
         return default;
       }
-      return ((AddonSlot<T>)_addons[index]).Value;
+      return SlotAt<T>(index).Value;
     }
 
     /// <summary>
@@ -223,24 +275,33 @@ namespace BlueJay.Component.System
         addon = default;
         return false;
       }
-      addon = ((AddonSlot<T>)_addons[index]).Value;
+      addon = SlotAt<T>(index).Value;
       return true;
     }
 
     /// <summary>
-    /// Finds the slot for an addon type, the type check on the slot does not allocate
+    /// Finds the slot for an addon type without scanning the addons
     /// </summary>
     /// <typeparam name="T">The addon type we are looking for</typeparam>
     /// <returns>The index of the addon or -1 if it does not exist</returns>
     private int IndexOf<T>()
       where T : struct, IAddon
     {
-      var addons = _addons;
-      for (var i = 0; i < addons.Length; ++i)
-        if (addons[i] is AddonSlot<T>)
-          return i;
-      return -1;
+      var typeIndex = AddonTypeIndex<T>.Value;
+      var slots = _slotByType;
+      return (uint)typeIndex < (uint)slots.Length ? slots[typeIndex] - 1 : -1;
     }
+
+    /// <summary>
+    /// Gets the typed slot at an index found by <see cref="IndexOf{T}"/>, the lookup guarantees the slot type so the
+    /// cast check is skipped
+    /// </summary>
+    /// <typeparam name="T">The addon type</typeparam>
+    /// <param name="index">The slot index</param>
+    /// <returns>The typed slot</returns>
+    private AddonSlot<T> SlotAt<T>(int index)
+      where T : struct, IAddon
+      => global::System.Runtime.CompilerServices.Unsafe.As<AddonSlot<T>>(_addons[index]);
     #endregion
 
     /// <inheritdoc />

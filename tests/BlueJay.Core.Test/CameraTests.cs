@@ -73,5 +73,20 @@ namespace BlueJay.Core.Test
       );
       Assert.Equal(matrix2, camera.GetViewMatrix(parallaxFactor));
     }
+
+    [Fact]
+    public void CachedTransformFollowsPositionAndZoomChanges()
+    {
+      var camera = new Camera();
+      Assert.Equal(new Vector2(10, 10), camera.ToWorld(new Vector2(10, 10)));
+
+      camera.Position = new Vector2(5, 5);
+      Assert.Equal(new Vector2(15, 15), camera.ToWorld(new Vector2(10, 10)));
+      Assert.Equal(new Vector2(5, 5), camera.ToScreen(new Vector2(10, 10)));
+
+      camera.Zoom = 2f;
+      Assert.Equal(new Vector2(10, 10), camera.ToWorld(new Vector2(10, 10)));
+      Assert.Equal(new Vector2(10, 10), camera.ToScreen(new Vector2(10, 10)));
+    }
   }
 }
