@@ -8,7 +8,7 @@ namespace BlueJay.Core.Containers
   /// <summary>
   /// Implementation of the <see cref="ISpriteBatchContainer" />
   /// </summary>
-  internal class SpriteBatchContainer : ISpriteBatchContainer
+  internal class SpriteBatchContainer : ISpriteBatchContainer, IDisposable
   {
     /// <summary>
     /// The current pixel that should be used to render rectangles
@@ -30,6 +30,11 @@ namespace BlueJay.Core.Containers
       _pixel = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
       _pixel.SetData([Color.White]);
     }
+
+    /// <summary>
+    /// Disposes the pixel texture used to draw rectangles, the sprite batch is owned by whoever passed it in
+    /// </summary>
+    public void Dispose() => _pixel.Dispose();
 
     /// <inheritdoc />
     public void Draw(ITexture2DContainer container, Rectangle destinationRectangle, Rectangle? sourceRectangle, Color color, float rotation, Vector2 origin, SpriteEffects effects, float layerDepth)

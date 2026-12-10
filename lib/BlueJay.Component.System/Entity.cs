@@ -65,7 +65,7 @@ namespace BlueJay.Component.System
     public bool Active { get; set; }
 
     /// <inheritdoc />
-    public string Layer { get; set; }
+    public string Layer { get; internal set; }
 
     /// <inheritdoc />
     public int Weight { get; set; }

@@ -9,7 +9,7 @@ namespace BlueJay.Views
   /// <summary>
   /// The collection of views we are working with
   /// </summary>
-  internal class ViewCollection : IViewCollection
+  internal class ViewCollection : IViewCollection, IDisposable
   {
     /// <summary>
     /// The view provider we will use to find the collection and build out the object with
@@ -65,8 +65,21 @@ namespace BlueJay.Views
         item.Initialize(_provider);
         _collection.Add(item);
       }
-      Current = item;
+      if (!ReferenceEquals(item, _current))
+        Current = item;
       return (T)item;
+    }
+
+    /// <summary>
+    /// Disposes every view that was created, called when the root service provider is disposed
+    /// </summary>
+    public void Dispose()
+    {
+      _current?.Leave();
+      _current = null;
+      foreach (var view in _collection)
+        view.Dispose();
+      _collection.Clear();
     }
   }
 }

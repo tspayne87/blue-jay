@@ -1,0 +1,198 @@
+using BlueJay.Core.Interfaces;
+using BlueJay.Events.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using System;
+using System.Collections.Generic;
+using Xunit;
+
+namespace BlueJay.Events.Test
+{
+  /// <summary>
+  /// Tests for how the event queue picks and orders listeners when an event is dispatched
+  /// </summary>
+  public class EventQueueDispatchTests
+  {
+    private readonly IServiceProvider _provider;
+    private readonly IEventQueue _queue;
+    private readonly IEventProcessor _processor;
+    private readonly Mock<IDeltaService> _delta = new Mock<IDeltaService>();
+
+    public EventQueueDispatchTests()
+    {
+      _provider = new ServiceCollection()
+        .AddSingleton(_delta.Object)
+        .AddBlueJayEvents()
+        .BuildServiceProvider()
+        .CreateScope()
+        .ServiceProvider;
+      _queue = _provider.GetRequiredService<IEventQueue>();
+      _processor = _provider.GetRequiredService<IEventProcessor>();
+    }
+
+    private class BaseEvent { }
+    private class DerivedEvent : BaseEvent { }
+
+    private class ClassListener : EventListener<DerivedEvent>
+    {
+      public int Count { get; private set; }
+      public override void Process(IEvent<DerivedEvent> evt) => ++Count;
+    }
+
+    private void Run()
+    {
+      _queue.Tick(true);
+      _queue.Update();
+    }
+
+    [Fact]
+    public void ListenerRemovingItselfDoesNotSkipTheNextListener()
+    {
+      var calls = new List<string>();
+      IDisposable? first = null;
+      first = _queue.AddEventListener<int>(x => { calls.Add("first"); first!.Dispose(); return true; });
+      _queue.AddEventListener<int>(x => { calls.Add("second"); return true; });
+      _queue.AddEventListener<int>(x => { calls.Add("third"); return true; });
+
+      _queue.DispatchEvent(1);
+      Run();
+      Assert.Equal(new[] { "first", "second", "third" }, calls);
+
+      calls.Clear();
+      _queue.DispatchEvent(1);
+      Run();
+      Assert.Equal(new[] { "second", "third" }, calls);
+    }
+
+    [Fact]
+    public void ListenerRemovedByAnEarlierListenerIsNotCalled()
+    {
+      var calls = new List<string>();
+      IDisposable? second = null;
+      _queue.AddEventListener<int>(x => { calls.Add("first"); second!.Dispose(); return true; });
+      second = _queue.AddEventListener<int>(x => { calls.Add("second"); return true; });
+      _queue.AddEventListener<int>(x => { calls.Add("third"); return true; });
+
+      _queue.DispatchEvent(1);
+      Run();
+      Assert.Equal(new[] { "first", "third" }, calls);
+    }
+
+    [Fact]
+    public void ListenerAddedDuringDispatchStartsWithTheNextEvent()
+    {
+      var calls = new List<string>();
+      var added = false;
+      _queue.AddEventListener<int>(x =>
+      {
+        calls.Add("first");
+        if (!added)
+        {
+          added = true;
+          _queue.AddEventListener<int>(y => { calls.Add("added"); return true; });
+        }
+        return true;
+      });
+
+      _queue.DispatchEvent(1);
+      Run();
+      Assert.Equal(new[] { "first" }, calls);
+
+      calls.Clear();
+      _queue.DispatchEvent(1);
+      Run();
+      Assert.Equal(new[] { "first", "added" }, calls);
+    }
+
+    [Fact]
+    public void EqualWeightsRunInTheOrderTheyWereAdded()
+    {
+      var calls = new List<int>();
+      for (var i = 0; i < 20; ++i)
+      {
+        var index = i;
+        _queue.AddEventListener<int>(x => { calls.Add(index); return true; }, 5);
+      }
+      _queue.AddEventListener<int>(x => { calls.Add(-1); return true; }, 1);
+
+      _queue.DispatchEvent(1);
+      Run();
+
+      var expected = new List<int> { -1 };
+      for (var i = 0; i < 20; ++i) expected.Add(i);
+      Assert.Equal(expected, calls);
+    }
+
+    [Fact]
+    public void DerivedEventDispatchedAsItsBaseTypeReachesDerivedListeners()
+    {
+      var listener = new ClassListener();
+      _queue.AddEventListener(listener);
+      var callback = 0;
+      _queue.AddEventListener<DerivedEvent>(x => { ++callback; return true; });
+
+      BaseEvent evt = new DerivedEvent();
+      _queue.DispatchEvent(evt);
+      _queue.DispatchEvent<object>(new DerivedEvent());
+      Run();
+
+      Assert.Equal(2, listener.Count);
+      Assert.Equal(2, callback);
+    }
+
+    [Fact]
+    public void EventTypesWithTheSameNameDoNotShareListeners()
+    {
+      var a = 0;
+      var b = 0;
+      _queue.AddEventListener<SameNameA.Collision>(x => { ++a; return true; });
+      _queue.AddEventListener<SameNameB.Collision>(x => { ++b; return true; });
+
+      _queue.DispatchEvent(new SameNameA.Collision());
+      Run();
+
+      Assert.Equal(1, a);
+      Assert.Equal(0, b);
+    }
+
+    [Fact]
+    public void DispatchEventOnceIgnoresDuplicatesUntilProcessed()
+    {
+      var count = 0;
+      _queue.AddEventListener<string>(x => { ++count; return true; });
+
+      _queue.DispatchEventOnce("a");
+      _queue.DispatchEventOnce("b");
+      Run();
+      Assert.Equal(1, count);
+
+      _queue.DispatchEventOnce("c");
+      Run();
+      Assert.Equal(2, count);
+    }
+
+    [Fact]
+    public void TimeoutRunsOnceAndOthersStillRun()
+    {
+      _delta.Setup(x => x.Delta).Returns(100);
+      var calls = new List<string>();
+      _queue.Timeout(() => calls.Add("a"), 100);
+      _queue.Timeout(() => calls.Add("b"), 100);
+      _queue.Timeout(() => calls.Add("c"), 300);
+
+      for (var i = 0; i < 5; ++i) Run();
+
+      Assert.Equal(new[] { "a", "b", "c" }, calls);
+    }
+  }
+}
+
+namespace BlueJay.Events.Test.SameNameA
+{
+  public class Collision { }
+}
+
+namespace BlueJay.Events.Test.SameNameB
+{
+  public class Collision { }
+}

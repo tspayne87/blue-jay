@@ -26,16 +26,37 @@ namespace BlueJay
         var eventQueue = provider.GetRequiredService<IEventQueue>();
         var system = ActivatorUtilities.CreateInstance<T>(provider, parameters);
 
-        // If this is an update system we need to add an event listener to the queue
+        // If this is an update system we need to add an event listener to the queue, keep the subscription so the
+        // system can be removed later
+        IDisposable? subscription = null;
         if (system is IUpdateSystem)
-          eventQueue.AddEventListener(ActivatorUtilities.CreateInstance<UpdateEventListener>(provider, new object[] { system }));
+          subscription = eventQueue.AddEventListener(ActivatorUtilities.CreateInstance<UpdateEventListener>(provider, new object[] { system }));
 
         // If this is a draw system we need to add an event listener to the queue
         if (system is IDrawSystem)
           provider.GetRequiredService<DrawableSystemCollection>().Add(system);
 
-        systems.Add(typeof(T));
+        systems.Add(typeof(T), new SystemTypeCollection.Registration(system, subscription));
       }
+    }
+
+    /// <summary>
+    /// Method is meant to remove a system that was added with <see cref="AddSystem{T}(IServiceProvider, object[])"/>,
+    /// it stops updating and drawing and is disposed if it is disposable
+    /// </summary>
+    /// <typeparam name="T">The system type to remove</typeparam>
+    /// <param name="provider">The service provider the system was added to</param>
+    /// <returns>Will return true if the system had been added and was removed</returns>
+    public static bool RemoveSystem<T>(this IServiceProvider provider)
+      where T : ISystem
+    {
+      var systems = provider.GetRequiredService<SystemTypeCollection>();
+      if (!systems.Remove(typeof(T), out var registration))
+        return false;
+
+      provider.GetRequiredService<DrawableSystemCollection>().Remove(registration.System);
+      SystemTypeCollection.Release(registration);
+      return true;
     }
 
     /// <summary>
@@ -47,7 +68,9 @@ namespace BlueJay
     {
       return collection
         .AddSingleton<IViewCollection, ViewCollection>()
-        .AddScoped<DrawableSystemCollection>();
+        .AddScoped<DrawableSystemCollection>()
+        // Tracks the systems added to each view's scope so they can be removed and disposed
+        .AddScoped<SystemTypeCollection>();
     }
 
     /// <summary>

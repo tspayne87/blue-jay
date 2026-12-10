@@ -38,6 +38,9 @@ namespace BlueJay.Events
     /// </summary>
     public bool IsCancelled { get; set; }
 
+    /// <inheritdoc />
+    public Type DataType => typeof(T);
+
     /// <summary>
     /// Constructor method to build out the event object with a easy way of doing it
     /// </summary>

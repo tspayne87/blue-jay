@@ -37,22 +37,37 @@ namespace BlueJay.Component.System
     /// <returns>Will return the entity that was created and added to the collection</returns>
     public static IEntity AddEntity(this IServiceProvider provider, IEntity entity, string layer = "", int weight = 0)
     {
-      entity.Layer = layer;
+      if (entity is Entity concrete)
+        concrete.Layer = layer;
       provider.GetRequiredService<ILayers>()
         .Add(entity, layer, weight);
       return entity;
     }
 
     /// <summary>
-    /// Method is meant to remove the entity from the layer collection
+    /// Method is meant to move an entity that has already been added into a different layer
     /// </summary>
+    /// <param name="provider">The service provider we will use to find the collection</param>
+    /// <param name="entity">The entity we are moving</param>
+    /// <param name="layer">The layer the entity should be moved into</param>
+    /// <param name="weight">The weight of the layer, only used if the layer does not exist yet</param>
+    /// <returns>Will return the entity that was moved</returns>
+    public static IEntity MoveEntity(this IServiceProvider provider, IEntity entity, string layer, int weight = 0)
+      => provider.AddEntity(entity, layer, weight);
+
+    /// <summary>
+    /// Method is meant to remove the entity from the layer collection and dispose of it
+    /// </summary>
+    /// <remarks>
+    /// This is safe to call while a query is walking the entities, the removed entity will not be visited again
+    /// and no other entity will be skipped. Removing an entity that is not in the collection does nothing.
+    /// </remarks>
     /// <param name="provider">The service provider we will use to find the collection and build out the object with</param>
     /// <param name="entity">The entity we would like to remove</param>
     public static void RemoveEntity(this IServiceProvider provider, IEntity entity)
     {
-      provider.GetRequiredService<ILayers>()
-        .Remove(entity);
-      entity.Dispose();
+      if (provider.GetRequiredService<ILayers>().Remove(entity))
+        entity.Dispose();
     }
 
     /// <summary>
@@ -86,13 +101,27 @@ namespace BlueJay.Component.System
     public static void ClearEntities(this IServiceProvider provider, string? layer = null)
     {
       var collection = provider.GetRequiredService<ILayers>();
+      List<IEntity> removed;
       if (string.IsNullOrWhiteSpace(layer))
       {
+        removed = new List<IEntity>();
+        foreach (var l in collection)
+          removed.AddRange(l);
         collection.Clear();
+      }
+      else if (collection.Contains(layer))
+      {
+        removed = new List<IEntity>(collection[layer]!);
+        collection.Clear(layer);
+      }
+      else
+      {
         return;
       }
-      if (collection.Contains(layer))
-        collection[layer]!.Clear();
+
+      // Dispose after clearing so an entity's dispose can not see a half cleared collection
+      foreach (var entity in removed)
+        entity.Dispose();
     }
 
     /// <summary>

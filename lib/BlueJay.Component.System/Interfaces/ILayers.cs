@@ -3,7 +3,7 @@
   internal interface ILayers : IEnumerable<ILayer>
   {
     /// <summary>
-    /// Add an entity to a layer based on the layer type
+    /// Add an entity to a layer based on the layer type, an entity already in another layer is moved
     /// </summary>
     /// <param name="entity">The entity we are currently adding</param>
     /// <param name="layer">The layer we are working with</param>
@@ -18,10 +18,11 @@
     void Add(string layer, int weight = 0);
 
     /// <summary>
-    /// Remove an entity from the layer collection based on where the entity layer it currently exists on
+    /// Remove an entity from the layer collection based on the layer it was added to
     /// </summary>
     /// <param name="entity">The entity we need to remove</param>
-    void Remove(IEntity entity);
+    /// <returns>Will return true if the entity was in the collection</returns>
+    bool Remove(IEntity entity);
 
     /// <summary>
     /// Method to determine if a layer exists in the collection
@@ -38,9 +39,15 @@
     ILayer? this[string id] { get; }
 
     /// <summary>
-    /// Clear all layers from the collection
+    /// Clear all entities from every layer in the collection
     /// </summary>
     void Clear();
+
+    /// <summary>
+    /// Clear all entities from a single layer
+    /// </summary>
+    /// <param name="layer">The layer to clear</param>
+    void Clear(string layer);
 
     /// <summary>
     /// Incremented whenever the set of layers changes so queries know to re-resolve their layers

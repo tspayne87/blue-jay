@@ -1,17 +1,44 @@
 ﻿using BlueJay.Core.Interfaces;
 using BlueJay.Events.Interfaces;
 using BlueJay.Events.Lifecycle;
-using System.Runtime.CompilerServices;
-using System;
-using System.Runtime.InteropServices;
+using System.Collections.Concurrent;
+using System.Reflection;
 
 namespace BlueJay.Events
 {
   /// <summary>
   /// The event queue is meant to handle the current queue and reset to handle the next defered queue
   /// </summary>
+  /// <remarks>
+  /// The queue is not thread safe, dispatch events and add listeners from the game thread only.
+  /// Listeners are looked up by the runtime type of the event data, so an event dispatched through a base type or
+  /// <see cref="object"/> reaches the listeners for its actual type. Listener lists are copied when they change, so
+  /// listeners can add or remove listeners while an event is being processed without skipping anyone.
+  /// An event dispatched when no listener exists for its type is dropped, even if it is delayed and a listener is
+  /// added before the delay ends.
+  /// </remarks>
   internal class EventQueue : IEventQueue
   {
+    /// <summary>
+    /// Creates events for data whose runtime type differs from the type it was dispatched as, one compiled per type
+    /// </summary>
+    private static readonly ConcurrentDictionary<Type, Func<object, object?, int, IEvent>> _eventFactories = new();
+
+    /// <summary>
+    /// The generic factory method used to build the per type event factories
+    /// </summary>
+    private static readonly MethodInfo _createEventMethod = typeof(EventQueue)
+      .GetMethod(nameof(CreateEvent), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    /// <summary>
+    /// Returned when nothing was queued so dispatching to no listeners does not allocate
+    /// </summary>
+    private static readonly IDisposable _noopUnsubscriber = new EventUnsubscriber(null);
+
+    /// <summary>
+    /// Incremented for each listener added so listeners with the same weight keep their insertion order
+    /// </summary>
+    private long _sequence;
     /// <summary>
     /// The delta service that will handle the countdown
     /// </summary>
@@ -35,7 +62,7 @@ namespace BlueJay.Events
     /// <summary>
     /// All the handlers we are dealing with when processing events
     /// </summary>
-    private Dictionary<string, List<EventListenerWeight>> _handlers = new Dictionary<string, List<EventListenerWeight>>();
+    private readonly Dictionary<Type, EventListenerWeight[]> _handlers = new Dictionary<Type, EventListenerWeight[]>();
 
     /// <summary>
     /// Constructor meant to inject various services for use inside the class
@@ -55,37 +82,31 @@ namespace BlueJay.Events
     /// <inheritdoc />
     public void DispatchEventOnce<T>(T evt)
     {
-      if (!_next.Any(x => x is IEvent<T>))
+      if (evt == null)
+        return;
+
+      var type = evt.GetType();
+      if (!IsPending(_current, type) && !IsPending(_next, type))
         DispatchDelayedEvent(evt, 0, null);
     }
 
     /// <inheritdoc />
     public IDisposable DispatchDelayedEvent<T>(T evt, int timeout, object? target = null)
     {
-      if (evt != null)
-      {
-        var name = evt.GetType().Name;
-        if (_handlers.ContainsKey(name) && _handlers[name].Count > 0)
-        {
-          object? @event; // The current event that should be the instance of the event being created
-          if (typeof(T) == typeof(object))
-          { // If we are dealing with just an object we need to create an event threw
-            // reflection since using the T could result in the wrong type during casting
-            var eType = typeof(Event<>); // Create a blank type of the event object
-            var fullType = eType.MakeGenericType(evt.GetType()); // Add the generic type based on the value given
-            @event = Activator.CreateInstance(fullType, new object?[] { evt, target, timeout }); // Reflectively create the object
-          }
-          else // We just create the event in a normal way since we do not need to reflectivly create the event object
-            @event = new Event<T>(evt, target, timeout);
+      if (evt == null)
+        return _noopUnsubscriber;
 
-          if (@event != null && @event is IEvent nEvent && @event is IInternalEvent iEvent)
-          {
-            _next.Enqueue(nEvent);
-            return new EventUnsubscriber(iEvent);
-          }
-        }
-      }
-      return new EventUnsubscriber(null);
+      var type = evt.GetType();
+      if (!_handlers.TryGetValue(type, out var handlers) || handlers.Length == 0)
+        return _noopUnsubscriber;
+
+      // Build the event around the runtime type so the listeners registered for that type can read it
+      var @event = type == typeof(T)
+        ? new Event<T>(evt, target, timeout)
+        : _eventFactories.GetOrAdd(type, BuildEventFactory)(evt, target, timeout);
+
+      _next.Enqueue(@event);
+      return new EventUnsubscriber((IInternalEvent)@event);
     }
 
     /// <inheritdoc />
@@ -109,12 +130,23 @@ namespace BlueJay.Events
     /// <inheritdoc />
     public IDisposable AddEventListener<T>(IEventListener<T> handler, int? weight = null)
     {
-      var name = typeof(T).Name;
-      if (!_handlers.ContainsKey(name)) _handlers[name] = new List<EventListenerWeight>();
-      _handlers[name].Add(new EventListenerWeight(handler, weight ?? _nullWeight++));
-      _handlers[name].Sort((a, b) => a.Weight > b.Weight ? 1 : -1);
+      var type = typeof(T);
+      var entry = new EventListenerWeight(handler, weight ?? _nullWeight++, _sequence++);
 
-      return new Unsubscriber(_handlers, handler, name);
+      // Copy on write, a dispatch already walking the old array is not affected
+      _handlers.TryGetValue(type, out var current);
+      current ??= [];
+      var index = current.Length;
+      while (index > 0 && entry.RunsBefore(current[index - 1]))
+        --index;
+
+      var updated = new EventListenerWeight[current.Length + 1];
+      Array.Copy(current, 0, updated, 0, index);
+      updated[index] = entry;
+      Array.Copy(current, index, updated, index + 1, current.Length - index);
+      _handlers[type] = updated;
+
+      return new Unsubscriber(_handlers, entry, type);
     }
 
     /// <inheritdoc />
@@ -206,11 +238,12 @@ namespace BlueJay.Events
         return;
       }
 
-      if (_handlers.ContainsKey(evt.Name))
+      if (evt is IInternalEvent typedEvt && _handlers.TryGetValue(typedEvt.DataType, out var handlers))
       {
-        foreach (var handler in CollectionsMarshal.AsSpan(_handlers[evt.Name]))
+        // The array is never changed in place, listeners added or removed while processing make a new one
+        foreach (var handler in handlers)
         {
-          if (handler != null && handler.EventListener.ShouldProcess(evt))
+          if (!handler.Removed && handler.EventListener.ShouldProcess(evt))
           {
             handler.EventListener.Process(evt);
 
@@ -265,6 +298,34 @@ namespace BlueJay.Events
     }
 
     /// <summary>
+    /// Helper method to check if an event of a type is already waiting in a queue
+    /// </summary>
+    /// <param name="queue">The queue to look through</param>
+    /// <param name="type">The event data type we are looking for</param>
+    /// <returns>Will return true if a live event of that type is queued</returns>
+    private static bool IsPending(Queue<IEvent?> queue, Type type)
+    {
+      foreach (var item in queue)
+        if (item is IInternalEvent evt && !evt.IsCancelled && evt.DataType == type)
+          return true;
+      return false;
+    }
+
+    /// <summary>
+    /// Builds a factory that creates an event for a specific runtime data type
+    /// </summary>
+    /// <param name="type">The runtime type of the event data</param>
+    /// <returns>A factory that creates the typed event</returns>
+    private static Func<object, object?, int, IEvent> BuildEventFactory(Type type)
+      => _createEventMethod.MakeGenericMethod(type).CreateDelegate<Func<object, object?, int, IEvent>>();
+
+    /// <summary>
+    /// Creates a typed event from data that was dispatched as a less specific type
+    /// </summary>
+    private static IEvent CreateEvent<TData>(object data, object? target, int timeout)
+      => new Event<TData>((TData)data, target, timeout);
+
+    /// <summary>
     /// The disposable class that is meant remove a handle from all the handlers
     /// </summary>
     private class Unsubscriber : IDisposable
@@ -272,39 +333,52 @@ namespace BlueJay.Events
       /// <summary>
       /// The handlers that exist in the system
       /// </summary>
-      private readonly Dictionary<string, List<EventListenerWeight>> _handlers = new Dictionary<string, List<EventListenerWeight>>();
+      private readonly Dictionary<Type, EventListenerWeight[]> _handlers;
 
       /// <summary>
-      /// The current handler we will need to remove when the time comes
+      /// The listener entry we will need to remove when the time comes
       /// </summary>
-      private readonly IEventListener _handler;
+      private readonly EventListenerWeight _entry;
 
       /// <summary>
       /// The current handler key we are working with
       /// </summary>
-      private readonly string _key;
+      private readonly Type _key;
 
       /// <summary>
       /// Constructor meant to inject various pieces to find out where to remove certain things
       /// </summary>
-      /// <param name="handlers"></param>
-      /// <param name="handler"></param>
-      /// <param name="key"></param>
-      internal Unsubscriber(Dictionary<string, List<EventListenerWeight>> handlers, IEventListener handler, string key)
+      /// <param name="handlers">The handlers that exist in the system</param>
+      /// <param name="entry">The listener entry to remove</param>
+      /// <param name="key">The event type the listener was added for</param>
+      internal Unsubscriber(Dictionary<Type, EventListenerWeight[]> handlers, EventListenerWeight entry, Type key)
       {
         _handlers = handlers;
-        _handler = handler;
+        _entry = entry;
         _key = key;
       }
 
       /// <summary>
-      /// Dispose of the handler so that we can free up resources and not need to have to worry about his being created
+      /// Dispose of the handler so that it is no longer called, safe to call more than once and while processing
       /// </summary>
       public void Dispose()
       {
-        var item = _handlers[_key].FirstOrDefault(x => x.EventListener == _handler);
-        if (item != null)
-          _handlers[_key].Remove(item);
+        if (_entry.Removed)
+          return;
+        _entry.Removed = true;
+
+        if (!_handlers.TryGetValue(_key, out var current))
+          return;
+
+        var index = Array.IndexOf(current, _entry);
+        if (index < 0)
+          return;
+
+        // Copy on write, a dispatch already walking the old array skips the entry through the removed flag
+        var updated = new EventListenerWeight[current.Length - 1];
+        Array.Copy(current, 0, updated, 0, index);
+        Array.Copy(current, index + 1, updated, index, current.Length - index - 1);
+        _handlers[_key] = updated;
       }
     }
   }

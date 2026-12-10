@@ -22,7 +22,11 @@ namespace BlueJay.Component.System.Interfaces
     /// <summary>
     /// The current layer that this is being bound too
     /// </summary>
-    string Layer { get; set; }
+    /// <remarks>
+    /// This is set when the entity is added to the layer collection, use <c>MoveEntity</c> on the service provider
+    /// to change the layer of an entity that has already been added.
+    /// </remarks>
+    string Layer { get; }
 
     /// <summary>
     /// The weight that this entity should exist in based on the other entities in the layer
@@ -62,13 +66,18 @@ namespace BlueJay.Component.System.Interfaces
     /// </summary>
     /// <typeparam name="T">The type of addon</typeparam>
     /// <param name="addon">The addon we need to update or insert</param>
+    /// <returns>Always returns true, the addon exists on the entity after this call</returns>
     bool Upsert<T>(T addon) where T : struct, IAddon;
 
     /// <summary>
-    /// Helper method is meant to get a specific addon otherwise null will be given
+    /// Helper method is meant to get a specific addon
     /// </summary>
-    /// <typeparam name="TAddon">The addon that should be gotten by this entity</typeparam>
-    /// <returns>The addon or null if not exist</returns>
+    /// <remarks>
+    /// A missing addon returns <c>default(T)</c> without any error, use <see cref="TryGetAddon{T}(out T)"/> when the
+    /// addon may not exist so a missing addon is not mistaken for a zeroed one.
+    /// </remarks>
+    /// <typeparam name="T">The addon that should be gotten by this entity</typeparam>
+    /// <returns>The addon, or <c>default(T)</c> if it does not exist</returns>
     T GetAddon<T>() where T : struct, IAddon;
 
     /// <summary>

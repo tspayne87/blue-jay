@@ -85,9 +85,6 @@ namespace BlueJay
       _serviceCollection.AddBlueJayCore();
       _serviceCollection.AddBlueJay();
 
-      // Add scoped collection that is meant to track what happens in views
-      _serviceCollection.AddScoped<SystemTypeCollection>();
-
       ConfigureServices(_serviceCollection);
 
       _serviceProvider = _serviceCollection.BuildServiceProvider();
@@ -100,8 +97,7 @@ namespace BlueJay
     /// <param name="gameTime">The current elapsed game time</param>
     protected override void Update(GameTime gameTime)
     {
-      _deltaService.Delta = gameTime.ElapsedGameTime.Milliseconds;
-      _deltaService.DeltaSeconds = gameTime.ElapsedGameTime.TotalSeconds;
+      _deltaService.Advance(gameTime.ElapsedGameTime);
       _serviceProvider?.GetRequiredService<IViewCollection>()
         .Current?.Update();
 
@@ -136,6 +132,21 @@ namespace BlueJay
         .Current?.Deactivate();
 
       base.OnDeactivated(sender, args);
+    }
+
+    /// <summary>
+    /// Disposes the service provider, which disposes the views, their systems and every service it created
+    /// </summary>
+    /// <param name="disposing">True when called from <see cref="Game.Dispose()"/></param>
+    protected override void Dispose(bool disposing)
+    {
+      if (disposing)
+      {
+        (_serviceProvider as IDisposable)?.Dispose();
+        _serviceProvider = null;
+      }
+
+      base.Dispose(disposing);
     }
 
     /// <inheritdoc />

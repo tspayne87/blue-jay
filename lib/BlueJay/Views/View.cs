@@ -31,7 +31,7 @@ namespace BlueJay.Views
     public void Initialize(IServiceProvider serviceProvider)
     {
       // Lock to only allow the scope to be created once
-      if (_scope != null) throw new ArgumentException("Scope has already been created", nameof(_scope));
+      if (_scope != null) throw new InvalidOperationException("The view has already been initialized");
 
       _scope = serviceProvider.CreateScope();
       ConfigureProvider(_scope.ServiceProvider);
@@ -95,5 +95,27 @@ namespace BlueJay.Views
     /// The leave method is meant to trigger when a new current view is set
     /// </summary>
     public virtual void Leave() { }
+
+    /// <summary>
+    /// Disposes the view's service scope, which disposes its systems, listeners and scoped services
+    /// </summary>
+    public void Dispose()
+    {
+      Dispose(true);
+      GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Override to release resources owned by the view, call the base method to release the service scope
+    /// </summary>
+    /// <param name="disposing">True when called from <see cref="Dispose()"/></param>
+    protected virtual void Dispose(bool disposing)
+    {
+      if (disposing)
+      {
+        _scope?.Dispose();
+        _scope = null;
+      }
+    }
   }
 }

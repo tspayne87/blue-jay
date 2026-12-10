@@ -43,6 +43,11 @@ public struct QueryEnumerator : IEnumerator<IEntity>
   private IEntity? _current;
 
   /// <summary>
+  /// Whether this enumerator has registered itself as walking the current layer
+  /// </summary>
+  private bool _walking;
+
+  /// <summary>
   /// Constructor to build out the enumerator
   /// </summary>
   /// <param name="layers">The layers to walk, already filtered and ordered</param>
@@ -56,6 +61,7 @@ public struct QueryEnumerator : IEnumerator<IEntity>
     _layerIndex = 0;
     _index = -1;
     _current = null;
+    _walking = false;
   }
 
   /// <inheritdoc />
@@ -68,17 +74,25 @@ public struct QueryEnumerator : IEnumerator<IEntity>
     while (_layerIndex < layers.Length)
     {
       var layer = layers[_layerIndex];
-      // Read the size each step so entities removed while iterating are handled like the previous list indexing
+      if (!_walking)
+      {
+        // While walking, removals from this layer leave empty slots so the index below stays valid
+        layer.BeginWalk();
+        _walking = true;
+      }
+
+      // Read the size and items each step so entities added while iterating are picked up
       while (++_index < layer.Size)
       {
         var entity = layer.Items[_index];
-        if ((_includeInactive || entity.Active) && entity.MatchKey(_key))
+        if (entity != null && (_includeInactive || entity.Active) && entity.MatchKey(_key))
         {
           _current = entity;
           return true;
         }
       }
 
+      EndWalk();
       ++_layerIndex;
       _index = -1;
     }
@@ -90,6 +104,7 @@ public struct QueryEnumerator : IEnumerator<IEntity>
   /// <inheritdoc />
   public void Reset()
   {
+    EndWalk();
     _layerIndex = 0;
     _index = -1;
     _current = null;
@@ -101,6 +116,25 @@ public struct QueryEnumerator : IEnumerator<IEntity>
   /// <inheritdoc />
   readonly object IEnumerator.Current => Current;
 
-  /// <inheritdoc />
-  public readonly void Dispose() { }
+  /// <summary>
+  /// Releases the layer this enumerator is walking so entities removed during the walk can be compacted.
+  /// <c>foreach</c> calls this automatically, call it yourself when driving the enumerator by hand.
+  /// </summary>
+  public void Dispose()
+  {
+    EndWalk();
+    _current = null;
+  }
+
+  /// <summary>
+  /// Stops walking the current layer if this enumerator has started walking it
+  /// </summary>
+  private void EndWalk()
+  {
+    if (_walking)
+    {
+      _layers[_layerIndex].EndWalk();
+      _walking = false;
+    }
+  }
 }

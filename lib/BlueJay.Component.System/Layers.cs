@@ -24,6 +24,11 @@ namespace BlueJay.Component.System
     /// </summary>
     private Layer[] _ordered;
 
+    /// <summary>
+    /// The layer each entity currently belongs to, this is the source of truth for removals and moves
+    /// </summary>
+    private readonly Dictionary<IEntity, Layer> _membership;
+
     /// <inheritdoc />
     public int Count => _ordered.Length;
 
@@ -44,6 +49,7 @@ namespace BlueJay.Component.System
     {
       _provider = provider;
       _lookup = new Dictionary<string, Layer>();
+      _membership = new Dictionary<IEntity, Layer>(ReferenceEqualityComparer.Instance);
       _ordered = [];
     }
 
@@ -52,7 +58,18 @@ namespace BlueJay.Component.System
     {
       if (!_lookup.TryGetValue(layer, out var item))
         item = Add(ActivatorUtilities.CreateInstance<Layer>(_provider, [layer, weight]));
+
+      if (_membership.TryGetValue(entity, out var current))
+      {
+        if (ReferenceEquals(current, item))
+          return; // Already in this layer, do not add it twice
+        current.TryRemove(entity);
+      }
+
       item.Add(entity);
+      _membership[entity] = item;
+      if (entity is Entity concrete)
+        concrete.Layer = layer;
     }
 
     /// <inheritdoc />
@@ -63,17 +80,31 @@ namespace BlueJay.Component.System
     }
 
     /// <inheritdoc />
-    public void Remove(IEntity entity)
+    public bool Remove(IEntity entity)
     {
-      if (_lookup.TryGetValue(entity.Layer, out var layer))
-        layer.Remove(entity);
+      if (!_membership.Remove(entity, out var layer))
+        return false;
+      layer.TryRemove(entity);
+      return true;
     }
 
     /// <inheritdoc />
     public void Clear()
     {
+      _membership.Clear();
       for (var i = 0; i < _ordered.Length; i++)
         _ordered[i].Clear();
+    }
+
+    /// <inheritdoc />
+    public void Clear(string layer)
+    {
+      if (!_lookup.TryGetValue(layer, out var item))
+        return;
+
+      foreach (var entity in item)
+        _membership.Remove(entity);
+      item.Clear();
     }
 
     /// <inheritdoc />

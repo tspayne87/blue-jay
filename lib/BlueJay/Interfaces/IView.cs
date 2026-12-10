@@ -6,7 +6,10 @@ namespace BlueJay.Interfaces
   /// <summary>
   /// Interface to determine the current view that is being rendered.
   /// </summary>
-  public interface IView
+  /// <remarks>
+  /// Disposing the view releases its service scope and everything created in it, including its systems.
+  /// </remarks>
+  public interface IView : IDisposable
   {
     /// <summary>
     /// Initialization method is meant to set a new scope for the DI and have the view configure that provider once it has been created

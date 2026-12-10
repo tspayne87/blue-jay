@@ -33,6 +33,11 @@
   internal interface IInternalEvent
   {
     /// <summary>
+    /// The type of data this event carries, listeners are looked up by this type
+    /// </summary>
+    Type DataType { get; }
+
+    /// <summary>
     /// Timeout down till the event should be triggered
     /// </summary>
     int Timeout { get; set; }
