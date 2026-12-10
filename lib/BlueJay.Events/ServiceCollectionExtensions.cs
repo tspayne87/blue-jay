@@ -3,6 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueJay.Events
 {
+  /// <summary>
+  /// Registers the event services
+  /// </summary>
   public static class ServiceCollectionExtensions
   {
     /// <summary>

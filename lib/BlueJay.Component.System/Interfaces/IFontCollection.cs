@@ -3,6 +3,9 @@ using BlueJay.Core.Containers;
 
 namespace BlueJay.Component.System.Interfaces
 {
+  /// <summary>
+  /// The fonts registered for the game, looked up by name
+  /// </summary>
   public interface IFontCollection
   {
     /// <summary>

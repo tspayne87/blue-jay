@@ -4,6 +4,9 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace BlueJay.Core.Containers;
 
+/// <summary>
+/// Wrapper around a <see cref="RenderTarget2D"/> so code can be tested without a graphics device
+/// </summary>
 public interface IRenderTarget2DContainer
 {
   /// <summary>

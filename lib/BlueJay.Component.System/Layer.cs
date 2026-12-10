@@ -16,7 +16,7 @@ namespace BlueJay.Component.System
     /// <summary>
     /// Comparer used to sort entities by weight, cached so sorting does not allocate a delegate. Empty slots sort last.
     /// </summary>
-    private static readonly Comparer<IEntity> _weightComparer = Comparer<IEntity>.Create((x, y) =>
+    private static readonly Comparer<IEntity?> _weightComparer = Comparer<IEntity?>.Create((x, y) =>
     {
       if (x == null) return y == null ? 0 : 1;
       if (y == null) return -1;

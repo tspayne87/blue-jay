@@ -5,6 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueJay.Component.System
 {
+  /// <summary>
+  /// Helpers to add, move and remove entities through the service provider
+  /// </summary>
   public static class ServiceProviderExtensions
   {
     /// <summary>
@@ -33,6 +36,7 @@ namespace BlueJay.Component.System
     /// </summary>
     /// <param name="provider">The service provider we will use to find the collection and build out the object with</param>
     /// <param name="entity">The entity we are currently adding to the system</param>
+    /// <param name="layer">The layer to add the entity to</param>
     /// <param name="weight">The current weight of the layer being added</param>
     /// <returns>Will return the entity that was created and added to the collection</returns>
     public static IEntity AddEntity(this IServiceProvider provider, IEntity entity, string layer = "", int weight = 0)

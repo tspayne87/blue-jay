@@ -4,6 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueJay.Component.System
 {
+  /// <summary>
+  /// Registers the entity component system services
+  /// </summary>
   public static class ServiceCollectionExtensions
   {
     /// <summary>

@@ -239,7 +239,6 @@ namespace BlueJay.Events
     /// <summary>
     /// Process and event and pass that details to the handlers
     /// </summary>
-    /// <typeparam name="T">The type of event we need to process</typeparam>
     /// <param name="evt">The event we need to process</param>
     private void ProcessEvent(IEvent? evt)
     {

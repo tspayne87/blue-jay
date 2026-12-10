@@ -2,6 +2,9 @@
 
 namespace BlueJay.Events.Interfaces
 {
+  /// <summary>
+  /// The queue that systems dispatch events through and listen to events on
+  /// </summary>
   public interface IEventQueue
   {
     /// <summary>
@@ -63,6 +66,7 @@ namespace BlueJay.Events.Interfaces
     /// </summary>
     /// <typeparam name="T">The type of event we are working with</typeparam>
     /// <param name="callback">The callback that should be called when the event listener is processed</param>
+    /// <param name="weight">The weight of the listener, lower weights run first</param>
     IDisposable AddEventListener<T>(Func<T, bool> callback, int? weight = null);
 
     /// <summary>
@@ -71,6 +75,7 @@ namespace BlueJay.Events.Interfaces
     /// </summary>
     /// <typeparam name="T">The type of event we are working with</typeparam>
     /// <param name="callback">The callback that should be called when the event listener is processed</param>
+    /// <param name="weight">The weight of the listener, lower weights run first</param>
     IDisposable AddEventListener<T>(Func<T, object?, bool> callback, int? weight = null);
 
     /// <summary>
@@ -80,6 +85,7 @@ namespace BlueJay.Events.Interfaces
     /// <typeparam name="T">The type of event we are working with</typeparam>
     /// <param name="callback">The callback that should be called when the event listener is processed</param>
     /// <param name="target">The target this callback should be attached to</param>
+    /// <param name="weight">The weight of the listener, lower weights run first</param>
     IDisposable AddEventListener<T>(Func<T, bool> callback, object? target, int? weight = null);
 
     /// <summary>
@@ -89,6 +95,7 @@ namespace BlueJay.Events.Interfaces
     /// <typeparam name="T">The type of event we are working with</typeparam>
     /// <param name="callback">The callback that should be called when the event listener is processed</param>
     /// <param name="target">The target this callback should be attached to</param>
+    /// <param name="weight">The weight of the listener, lower weights run first</param>
     IDisposable AddEventListener<T>(Func<T, object?, bool> callback, object? target, int? weight = null);
   }
 }

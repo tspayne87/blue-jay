@@ -32,7 +32,15 @@ namespace BlueJay.Common.Events.GamePad
     /// </summary>
     public enum TriggerType
     {
-      Left, Right
+      /// <summary>
+      /// The left trigger
+      /// </summary>
+      Left,
+
+      /// <summary>
+      /// The right trigger
+      /// </summary>
+      Right
     }
   }
 }

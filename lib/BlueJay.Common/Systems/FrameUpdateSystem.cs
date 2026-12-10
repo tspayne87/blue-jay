@@ -24,6 +24,7 @@ namespace BlueJay.Common.Systems
     /// Constructor is meant to inject various service into the system
     /// </summary>
     /// <param name="delta">The delta service to update the frames to handle animations</param>
+    /// <param name="frameQuery">The entities with frames to animate</param>
     public FrameUpdateSystem(IDeltaService delta, IQuery<FrameAddon> frameQuery)
     {
       _delta = delta;

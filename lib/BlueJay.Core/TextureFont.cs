@@ -58,7 +58,7 @@ namespace BlueJay.Core
     /// <summary>
     /// Constructor of the sprite font to build out a way to render a sprite as a font
     /// </summary>
-    /// <param name="texture">The texture that represents the font</param>
+    /// <param name="container">The texture that represents the font</param>
     /// <param name="rows">The rows that exist in the texture</param>
     /// <param name="cols">The columns that exist in the texture</param>
     /// <param name="alphabet">The alphabet that exists in the texture</param>

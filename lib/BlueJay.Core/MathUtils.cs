@@ -2,6 +2,9 @@
 
 namespace BlueJay.Core
 {
+  /// <summary>
+  /// Small math helpers that MonoGame does not provide
+  /// </summary>
   public static class MathUtils
   {
     /// <summary>

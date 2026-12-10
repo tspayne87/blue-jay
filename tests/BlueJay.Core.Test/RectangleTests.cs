@@ -51,5 +51,14 @@ namespace BlueJay.Core.Test
       Assert.Equal(new Rectangle(0, 10, 10, 10), rectangle.AddY(10));
       Assert.Equal(new Rectangle(0, 10, 10, 10), rectangle.AddY(10f));
     }
+
+    [Fact]
+    public void NegativeFractionsRoundAwayFromZeroWhenMovingRectangles()
+    {
+      var rectangle = new Rectangle(10, 10, 5, 5);
+      Assert.Equal(new Rectangle(9, 11, 5, 5), rectangle.Add(new Vector2(-0.2f, 0.2f)));
+      Assert.Equal(new Rectangle(9, 10, 5, 5), rectangle.AddX(-0.5f));
+      Assert.Equal(new Rectangle(10, 11, 5, 5), rectangle.AddY(0.5f));
+    }
   }
 }

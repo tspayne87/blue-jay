@@ -23,6 +23,7 @@ namespace BlueJay.Core
     /// </summary>
     /// <param name="self">The entity we want to check against the target</param>
     /// <param name="target">The target we need to check which side was hit</param>
+    /// <param name="intersection">The overlap between the two rectangles, empty when they do not touch</param>
     /// <returns>Will return a side that was hit or none if nothing was hit or if we are inside the rectangle</returns>
     public static RectangleSide SideIntersection(Rectangle self, Rectangle target, out Rectangle intersection)
     {
@@ -46,6 +47,25 @@ namespace BlueJay.Core
     /// No side, the default so an unset value never reads as a hit
     /// </summary>
     None,
-    Top, Right, Bottom, Left
+
+    /// <summary>
+    /// The top side was hit
+    /// </summary>
+    Top,
+
+    /// <summary>
+    /// The right side was hit
+    /// </summary>
+    Right,
+
+    /// <summary>
+    /// The bottom side was hit
+    /// </summary>
+    Bottom,
+
+    /// <summary>
+    /// The left side was hit
+    /// </summary>
+    Left
   }
 }

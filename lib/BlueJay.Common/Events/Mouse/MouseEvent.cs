@@ -22,7 +22,30 @@ namespace BlueJay.Common.Events.Mouse
     /// </summary>
     public enum ButtonType
     {
-      Right, Middle, Left, XButton1, XButton2
+      /// <summary>
+      /// The right mouse button
+      /// </summary>
+      Right,
+
+      /// <summary>
+      /// The middle mouse button, usually the scroll wheel
+      /// </summary>
+      Middle,
+
+      /// <summary>
+      /// The left mouse button
+      /// </summary>
+      Left,
+
+      /// <summary>
+      /// The first extra mouse button, usually back
+      /// </summary>
+      XButton1,
+
+      /// <summary>
+      /// The second extra mouse button, usually forward
+      /// </summary>
+      XButton2
     }
   }
 }

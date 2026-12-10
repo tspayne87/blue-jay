@@ -4,6 +4,9 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace BlueJay.Core.Containers;
 
+/// <summary>
+/// Wraps a <see cref="RenderTarget2D"/>, see <see cref="IRenderTarget2DContainer"/>
+/// </summary>
 public class RenderTarget2DContainer : IRenderTarget2DContainer
 {
   /// <inheritdoc />

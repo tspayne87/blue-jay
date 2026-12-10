@@ -1,5 +1,8 @@
 namespace BlueJay.Component.System.Interfaces;
 
+/// <summary>
+/// A query over every entity in every layer, see the generic versions to filter by addons
+/// </summary>
 public interface IQuery : IEnumerable<IEntity>
 {
   /// <summary>

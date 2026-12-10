@@ -8,6 +8,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueJay
 {
+  /// <summary>
+  /// Helpers to add and remove systems through the service provider
+  /// </summary>
   public static class ServiceProviderExtensions
   {
     /// <summary>

@@ -36,8 +36,28 @@ namespace BlueJay.Core.Containers
     /// <param name="renderTarget">The current texture for the render target</param>
     void SetRenderTarget(IRenderTarget2DContainer? renderTarget);
 
+    /// <summary>
+    /// Wrapper method for <see cref="GraphicsDevice.Clear(Color)"/>
+    /// </summary>
+    /// <param name="color">The color to clear the screen to</param>
     void Clear(Color color);
+
+    /// <summary>
+    /// Wrapper method for <see cref="GraphicsDevice.Clear(ClearOptions, Color, float, int)"/>
+    /// </summary>
+    /// <param name="options">Which buffers to clear</param>
+    /// <param name="color">The color to clear the screen to</param>
+    /// <param name="depth">The value to clear the depth buffer to</param>
+    /// <param name="stencil">The value to clear the stencil buffer to</param>
     void Clear(ClearOptions options, Color color, float depth, int stencil);
+
+    /// <summary>
+    /// Wrapper method for <see cref="GraphicsDevice.Clear(ClearOptions, Vector4, float, int)"/>
+    /// </summary>
+    /// <param name="options">Which buffers to clear</param>
+    /// <param name="color">The color to clear the screen to</param>
+    /// <param name="depth">The value to clear the depth buffer to</param>
+    /// <param name="stencil">The value to clear the stencil buffer to</param>
     void Clear(ClearOptions options, Vector4 color, float depth, int stencil);
   }
 }

@@ -2,16 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <PackageId>BlueJay.Core</PackageId>
-    <Version>1.0.0</Version>
-    <Authors>Terry Payne, Josh Wade</Authors>
-    <PackageTags>MonoGame</PackageTags>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://bluejaycs.org/</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/tspayne87/blue-jay</RepositoryUrl>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>MonoGame helpers used by BlueJay: containers for graphics resources, camera, delta time, texture fonts and nine patches.</Description>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,4 +1,6 @@
-﻿using BlueJay.Core.Interfaces;
+﻿using BlueJay.Component.System.Interfaces;
+using BlueJay.Core.Container;
+using BlueJay.Core.Interfaces;
 using BlueJay.Core;
 using BlueJay.Core.Containers;
 using BlueJay.Utils;
@@ -61,6 +63,31 @@ namespace BlueJay.Moq
     /// The graphics device mock
     /// </summary>
     public Mock<IGraphicsDeviceContainer> GraphicsDevice { get; } = new Mock<IGraphicsDeviceContainer>();
+
+    /// <summary>
+    /// The fonts the game can draw with, add to it with <see cref="AddTextureFont"/> or directly
+    /// </summary>
+    public IFontCollection Fonts => _root.GetRequiredService<IFontCollection>();
+
+    /// <summary>
+    /// Adds a texture font backed by a mocked texture, so systems that measure or draw text can be tested
+    /// </summary>
+    /// <param name="name">The name systems look the font up by</param>
+    /// <param name="rows">The rows of letters in the texture</param>
+    /// <param name="cols">The columns of letters in the texture</param>
+    /// <param name="letterWidth">The width of one letter</param>
+    /// <param name="letterHeight">The height of one letter</param>
+    /// <returns>Will return the font that was added</returns>
+    public TextureFont AddTextureFont(string name, int rows = 4, int cols = 20, int letterWidth = 8, int letterHeight = 8)
+    {
+      var texture = new Mock<ITexture2DContainer>();
+      texture.Setup(x => x.Width).Returns(cols * letterWidth);
+      texture.Setup(x => x.Height).Returns(rows * letterHeight);
+
+      var font = new TextureFont(texture.Object, rows, cols);
+      Fonts.TextureFonts[name] = font;
+      return font;
+    }
 
     /// <summary>
     /// Constructor is meant to include various mocks and get the game setup and ready for testing

@@ -5,12 +5,15 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace BlueJay.Core
 {
+  /// <summary>
+  /// Helpers for creating textures through the graphics device
+  /// </summary>
   public static class IGraphicsDeviceServiceExtensions
   {
     /// <summary>
     /// Method is meant to create a rectangle texture for rendering
     /// </summary>
-    /// <param name="graphics">The graphics device we need to render with</param>
+    /// <param name="graphicsContainer">The graphics device we need to render with</param>
     /// <param name="width">The width of the rectangle</param>
     /// <param name="height">The height of the rectangle</param>
     /// <param name="color">The color that should be used if null is passed Color.Black is used</param>

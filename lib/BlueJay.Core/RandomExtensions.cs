@@ -2,6 +2,9 @@
 
 namespace BlueJay.Core
 {
+  /// <summary>
+  /// Helpers for <see cref="Random"/>
+  /// </summary>
   public static class RandomExtensions
   {
     /// <summary>

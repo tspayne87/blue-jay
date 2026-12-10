@@ -26,10 +26,5 @@ namespace BlueJay.Core.Container
     /// Wrapper method for <see cref="Texture2D.SetData{T}(T[])"/>
     /// </summary>
     void SetData<T>(T[] data) where T : struct;
-
-    /// <summary>
-    /// Wrapper method for <see cref="IDisposable.Dispose"/>
-    /// </summary>
-    void Dispose();
   }
 }

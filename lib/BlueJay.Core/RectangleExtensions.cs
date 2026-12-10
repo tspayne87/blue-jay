@@ -3,6 +3,9 @@ using System;
 
 namespace BlueJay.Core
 {
+  /// <summary>
+  /// Helpers for moving rectangles, fractional moves round away from zero
+  /// </summary>
   public static class RectangleExtensions
   {
     /// <summary>

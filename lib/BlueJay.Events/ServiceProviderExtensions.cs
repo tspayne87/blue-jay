@@ -4,6 +4,9 @@ using System;
 
 namespace BlueJay.Events
 {
+  /// <summary>
+  /// Helpers to add event listeners through the service provider
+  /// </summary>
   public static class ServiceProviderExtensions
   {
     /// <summary>
@@ -26,7 +29,9 @@ namespace BlueJay.Events
     /// with events that get dispatched
     /// </summary>
     /// <typeparam name="T">The type of event we are working with</typeparam>
+    /// <param name="provider">The service provider of the view to listen in</param>
     /// <param name="callback">The callback that should be called when the event listener is processed</param>
+    /// <param name="weight">The weight of the listener, lower weights run first</param>
     public static IDisposable AddEventListener<T>(this IServiceProvider provider, Func<T, bool> callback, int? weight = null)
     {
       var eventQueue = provider.GetRequiredService<IEventQueue>();
@@ -38,7 +43,9 @@ namespace BlueJay.Events
     /// with events that get dispatched
     /// </summary>
     /// <typeparam name="T">The type of event we are working with</typeparam>
+    /// <param name="provider">The service provider of the view to listen in</param>
     /// <param name="callback">The callback that should be called when the event listener is processed</param>
+    /// <param name="weight">The weight of the listener, lower weights run first</param>
     public static IDisposable AddEventListener<T>(this IServiceProvider provider, Func<T, object?, bool> callback, int? weight = null)
     {
       var eventQueue = provider.GetRequiredService<IEventQueue>();
@@ -50,8 +57,10 @@ namespace BlueJay.Events
     /// with events that get dispatched
     /// </summary>
     /// <typeparam name="T">The type of event we are working with</typeparam>
+    /// <param name="provider">The service provider of the view to listen in</param>
     /// <param name="callback">The callback that should be called when the event listener is processed</param>
     /// <param name="target">The target this callback should be attached to</param>
+    /// <param name="weight">The weight of the listener, lower weights run first</param>
     public static IDisposable AddEventListener<T>(this IServiceProvider provider, Func<T, bool> callback, object? target, int? weight = null)
     {
       var eventQueue = provider.GetRequiredService<IEventQueue>();
@@ -63,8 +72,10 @@ namespace BlueJay.Events
     /// with events that get dispatched
     /// </summary>
     /// <typeparam name="T">The type of event we are working with</typeparam>
+    /// <param name="provider">The service provider of the view to listen in</param>
     /// <param name="callback">The callback that should be called when the event listener is processed</param>
     /// <param name="target">The target this callback should be attached to</param>
+    /// <param name="weight">The weight of the listener, lower weights run first</param>
     public static IDisposable AddEventListener<T>(this IServiceProvider provider, Func<T, object?, bool> callback, object? target, int? weight = null)
     {
       var eventQueue = provider.GetRequiredService<IEventQueue>();

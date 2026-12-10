@@ -5,7 +5,7 @@ namespace BlueJay.Events
   /// <summary>
   /// The event object that will be sent when an event is triggered
   /// </summary>
-  /// <typeparam name="TData">The data that is sent from the triggered event</typeparam>
+  /// <typeparam name="T">The data that is sent from the triggered event</typeparam>
   internal class Event<T> : IEvent<T>, IInternalEvent, IDisposable
   {
     /// <summary>
@@ -46,6 +46,7 @@ namespace BlueJay.Events
     /// </summary>
     /// <param name="data">The data we are working with this event</param>
     /// <param name="target">The current target this event was triggered on</param>
+    /// <param name="timeout">Milliseconds to wait before the event is processed</param>
     public Event(T data, object? target = null, int timeout = 0)
     {
       Data = data;

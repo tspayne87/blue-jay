@@ -3,6 +3,9 @@ using Microsoft.Xna.Framework;
 
 namespace BlueJay.Core;
 
+/// <summary>
+/// Helpers for reading colors from text
+/// </summary>
 public static class ColorExtensions
 {
   /// <summary>

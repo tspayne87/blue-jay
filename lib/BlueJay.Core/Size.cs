@@ -91,7 +91,7 @@ namespace BlueJay.Core
     /// <summary>
     /// Method is meant to check if two sizes are equal or not
     /// </summary>
-    /// <param name="other">The other object</param>
+    /// <param name="obj">The other object</param>
     /// <returns>Will return true if the to sizes are equal</returns>
     public override bool Equals(object? obj)
     {

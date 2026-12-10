@@ -32,7 +32,15 @@ namespace BlueJay.Common.Events.GamePad
     /// </summary>
     public enum ThumbStickType
     {
-      Left, Right
+      /// <summary>
+      /// The left thumb stick
+      /// </summary>
+      Left,
+
+      /// <summary>
+      /// The right thumb stick
+      /// </summary>
+      Right
     }
   }
 }

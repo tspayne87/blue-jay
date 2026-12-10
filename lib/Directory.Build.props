@@ -1,0 +1,43 @@
+<Project>
+  <!--
+    Shared settings for the framework libraries. A project can still override any value in its own csproj.
+    The LDtk content pipeline is left out on purpose, it is built and packaged on its own.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'BlueJay.LDtk.Pipeline'">
+    <!-- Language -->
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- One version for every package, set VersionSuffix (for example beta.1) for pre-releases -->
+    <VersionPrefix>1.0.0</VersionPrefix>
+
+    <!-- Package metadata -->
+    <Authors>Terry Payne, Josh Wade</Authors>
+    <PackageTags>MonoGame;ECS;Game</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://bluejaycs.org/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/tspayne87/blue-jay</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+
+    <!-- Debugging into the packages: SourceLink (built into the .NET 8 SDK) and symbol packages -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <!--
+    Ship XML docs with the packages, this also reports public members without docs (CS1591).
+    The UI and LDtk libraries are left out until their docs are filled in, they would add hundreds of warnings.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'BlueJay.LDtk.Pipeline' And '$(MSBuildProjectName)' != 'BlueJay.LDtk' And '$(MSBuildProjectName)' != 'BlueJay.UI' And '$(MSBuildProjectName)' != 'BlueJay.UI.Component'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- Deterministic paths in CI builds so SourceLink maps to the repository -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' Or '$(TF_BUILD)' == 'true' Or '$(CI)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+</Project>

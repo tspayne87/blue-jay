@@ -2,16 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <PackageId>BlueJay.Component.System</PackageId>
-    <Version>1.0.0</Version>
-    <Authors>Terry Payne, Josh Wade</Authors>
-    <PackageTags>MonoGame</PackageTags>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://bluejaycs.org/</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/tspayne87/blue-jay</RepositoryUrl>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>The entity component system at the heart of BlueJay: entities, value type addons, layers and allocation free queries.</Description>
   </PropertyGroup>
 
   <ItemGroup>

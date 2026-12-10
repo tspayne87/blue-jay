@@ -103,7 +103,6 @@ namespace BlueJay.Core.Containers
     /// <summary>
     /// Method is meant to draw a string to a place on the screen
     /// </summary>
-    /// <param name="spriteBatch">The sprite batch to render the string on</param>
     /// <param name="font">The texture font that is meant to render the text with</param>
     /// <param name="text">The text that should be printed out</param>
     /// <param name="position">The position of the text</param>
@@ -114,7 +113,6 @@ namespace BlueJay.Core.Containers
     /// <summary>
     /// Method is meant to draw a frame on a sprite sheet
     /// </summary>
-    /// <param name="spriteBatch">The sprite batch to draw the frame on</param>
     /// <param name="texture">The sprite sheet that should be drawn from</param>
     /// <param name="position">The position where the sprite should be drawn</param>
     /// <param name="rows">The number of rows in the sprite sheet</param>
@@ -130,7 +128,6 @@ namespace BlueJay.Core.Containers
     /// <summary>
     /// Method is meant to draw a frame on a sprite sheet
     /// </summary>
-    /// <param name="spriteBatch">The sprite batch to draw the frame on</param>
     /// <param name="texture">The sprite sheet that should be drawn from</param>
     /// <param name="destinationRectangle">The desitnation where the frame should be drawn</param>
     /// <param name="rows">The number of rows in the sprite sheet</param>
@@ -146,7 +143,6 @@ namespace BlueJay.Core.Containers
     /// <summary>
     /// Method is meant to draw a rectangle to the screen
     /// </summary>
-    /// <param name="spriteBatch">The sprite batch to draw the ninepatch to</param>
     /// <param name="ninePatch">The nine patch that should be used when processing</param>
     /// <param name="width">The width of the rectangle that should be drawn</param>
     /// <param name="height">The height of the rectangle that should be drawn</param>
