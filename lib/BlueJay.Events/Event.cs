@@ -31,7 +31,7 @@ namespace BlueJay.Events
     /// <summary>
     /// Timeout down till the event should be triggered
     /// </summary>
-    public int Timeout { get; set; }
+    public float Timeout { get; set; }
 
     /// <summary>
     /// If this event is currently cancelled and should be removed from the queue and not processed

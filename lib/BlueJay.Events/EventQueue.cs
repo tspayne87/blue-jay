@@ -14,8 +14,8 @@ namespace BlueJay.Events
   /// Listeners are looked up by the runtime type of the event data, so an event dispatched through a base type or
   /// <see cref="object"/> reaches the listeners for its actual type. Listener lists are copied when they change, so
   /// listeners can add or remove listeners while an event is being processed without skipping anyone.
-  /// An event dispatched when no listener exists for its type is dropped, even if it is delayed and a listener is
-  /// added before the delay ends.
+  /// An immediate event dispatched when no listener exists for its type is skipped. A delayed event is always queued
+  /// and goes to whichever listeners exist when its delay ends.
   /// </remarks>
   internal class EventQueue : IEventQueue
   {
@@ -97,7 +97,10 @@ namespace BlueJay.Events
         return _noopUnsubscriber;
 
       var type = evt.GetType();
-      if (!_handlers.TryGetValue(type, out var handlers) || handlers.Length == 0)
+
+      // Immediate events with no listener are skipped so they cost nothing. Delayed events are always queued and
+      // matched to listeners when they fire, so a listener added during the delay still receives them.
+      if (timeout <= 0 && (!_handlers.TryGetValue(type, out var handlers) || handlers.Length == 0))
         return _noopUnsubscriber;
 
       // Build the event around the runtime type so the listeners registered for that type can read it

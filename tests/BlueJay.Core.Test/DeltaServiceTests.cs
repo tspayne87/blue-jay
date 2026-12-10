@@ -26,21 +26,21 @@ namespace BlueJay.Core.Test
     }
 
     [Fact]
-    public void AdvanceCarriesFractionalMillisecondsSoTimersDoNotDrift()
+    public void AdvanceKeepsFractionalMillisecondsSoTimersDoNotDrift()
     {
       var service = new DeltaService();
       var frame = TimeSpan.FromTicks(166667); // 60 fps, 16.6667ms
-      var total = 0;
+      var total = 0f;
 
       for (var i = 0; i < 60; ++i)
       {
         service.Advance(frame);
-        Assert.InRange(service.Delta, 16, 17);
+        Assert.Equal(16.6667f, service.Delta, 3);
         total += service.Delta;
       }
 
-      // 60 frames of 16.6667ms is 1000ms, truncating each frame would only give 960ms
-      Assert.Equal(1000, total);
+      // 60 frames of 16.6667ms is 1000ms, truncating each frame to whole milliseconds would only give 960ms
+      Assert.Equal(1000f, total, 1);
     }
   }
 }

@@ -122,13 +122,13 @@ namespace BlueJay.Component.System.Test
       Assert.Equal(vector, pa.Position);
 
       pa.Position = vector * 2;
-      Assert.True(entity.Upsert(pa));
+      Assert.False(entity.Upsert(pa)); // Updated an existing addon
       events.Verify(x => x.DispatchEvent(It.IsAny<UpdateAddonEvent>(), entity));
 
       pa = entity.GetAddon<PositionAddon>();
       Assert.Equal(vector * 2, pa.Position);
 
-      Assert.True(entity.Upsert(new SizeAddon(10, 5)));
+      Assert.True(entity.Upsert(new SizeAddon(10, 5))); // Added a new addon
       var sa = entity.GetAddon<SizeAddon>();
       Assert.Equal(10, sa.Size.Width);
       Assert.Equal(5, sa.Size.Height);
@@ -270,6 +270,36 @@ namespace BlueJay.Component.System.Test
       Assert.True(entity.Contains<BoundsAddon, ColorAddon, DebugAddon, FrameAddon, PositionAddon, SizeAddon, SpriteEffectsAddon, SpriteSheetAddon>());
       Assert.True(entity.Contains<BoundsAddon, ColorAddon, DebugAddon, FrameAddon, PositionAddon, SizeAddon, SpriteEffectsAddon, SpriteSheetAddon, VelocityAddon>());
       Assert.False(entity.Contains<BoundsAddon, ColorAddon, DebugAddon, FrameAddon, PositionAddon, SizeAddon, SpriteEffectsAddon, SpriteSheetAddon, VelocityAddon, TextureAddon>());
+    }
+
+    [Fact]
+    public void GetAddonForAMissingAddonReturnsDefaultAndWarnsOnceInDebugBuilds()
+    {
+      var warnings = new List<string>();
+      var original = Entity.MissingAddonWarning;
+      Entity.MissingAddonWarning = warnings.Add;
+      try
+      {
+        var entity = new Entity(new Mock<IEventQueue>().Object) { Id = 42 };
+        entity.Add(new PositionAddon(Vector2.Zero));
+
+        Assert.Equal(default, entity.GetAddon<SizeAddon>());
+        Assert.Equal(default, entity.GetAddon<SizeAddon>());
+        entity.GetAddon<PositionAddon>();
+        Assert.False(entity.TryGetAddon<SizeAddon>(out _));
+
+#if DEBUG
+        var warning = Assert.Single(warnings);
+        Assert.Contains("42", warning);
+        Assert.Contains(nameof(SizeAddon), warning);
+#else
+        Assert.Empty(warnings);
+#endif
+      }
+      finally
+      {
+        Entity.MissingAddonWarning = original;
+      }
     }
   }
 }

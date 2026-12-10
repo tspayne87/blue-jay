@@ -154,11 +154,9 @@ namespace BlueJay.Component.System
     public bool Upsert<T>(T addon)
       where T : struct, IAddon
     {
-      if (!Update(addon))
-      {
-        Add(addon);
-      }
-      return true;
+      if (Update(addon))
+        return false;
+      return Add(addon);
     }
     #endregion
 
@@ -183,7 +181,36 @@ namespace BlueJay.Component.System
       where T : struct, IAddon
     {
       var index = IndexOf<T>();
-      return index == -1 ? default : ((AddonSlot<T>)_addons[index]).Value;
+      if (index == -1)
+      {
+        WarnMissingInDebug<T>();
+        return default;
+      }
+      return ((AddonSlot<T>)_addons[index]).Value;
+    }
+
+    /// <summary>
+    /// Where Debug builds write the missing addon warning, internal so tests can capture it
+    /// </summary>
+    internal static Action<string> MissingAddonWarning = message => global::System.Diagnostics.Debug.WriteLine(message);
+
+    /// <summary>
+    /// The addon types this entity has already warned about, so a missing addon read every frame warns only once
+    /// </summary>
+    private HashSet<Type>? _warnedMissing;
+
+    /// <summary>
+    /// In Debug builds of the framework a missing addon is usually a bug, so write a warning to the debug output.
+    /// Release builds compile this call away and keep silently returning <c>default(T)</c>.
+    /// </summary>
+    /// <typeparam name="T">The addon type that was missing</typeparam>
+    [global::System.Diagnostics.Conditional("DEBUG")]
+    private void WarnMissingInDebug<T>()
+      where T : struct, IAddon
+    {
+      _warnedMissing ??= new HashSet<Type>();
+      if (_warnedMissing.Add(typeof(T)))
+        MissingAddonWarning($"BlueJay: entity {Id} does not have a {typeof(T).Name}, GetAddon returned default. Use TryGetAddon<{typeof(T).Name}> when the addon may be missing.");
     }
 
     /// <inheritdoc />

@@ -47,12 +47,12 @@ namespace BlueJay.Common.Systems
     /// <summary>
     /// Milliseconds of game time that have passed in updates since the last draw
     /// </summary>
-    private int _pendingTime = 0;
+    private float _pendingTime = 0;
 
     /// <summary>
     /// Milliseconds of drawn game time since the last time the fps was measured
     /// </summary>
-    private int _elapsed = 0;
+    private float _elapsed = 0;
 
     /// <summary>
     /// The text being drawn, only rebuilt when the fps changes so drawing does not allocate every frame

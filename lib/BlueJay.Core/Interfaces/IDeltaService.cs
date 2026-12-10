@@ -6,9 +6,9 @@
   public interface IDeltaService
   {
     /// <summary>
-    /// The current delta for each frame in milliseconds
+    /// The current delta for each frame in milliseconds, including the fraction of a millisecond
     /// </summary>
-    int Delta { get; }
+    float Delta { get; }
 
     /// <summary>
     /// The current delta in seconds for each frame

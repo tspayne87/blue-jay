@@ -25,6 +25,10 @@ namespace BlueJay.Events.Interfaces
     /// <summary>
     /// Helper method is meant to dispatched events, this will defer them till the timeout from the arguments
     /// </summary>
+    /// <remarks>
+    /// A delayed event is queued even when nothing listens for it yet, and goes to the listeners that exist when the
+    /// delay ends. An event with no delay is skipped if nothing listens for it when it is dispatched.
+    /// </remarks>
     /// <typeparam name="T">The type of event we are working with</typeparam>
     /// <param name="evt">The event that is being triggered</param>
     /// <param name="timeout">The timeout that should be used when delaying the event</param>

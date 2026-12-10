@@ -19,9 +19,9 @@ namespace BlueJay.Common.Addons
     public int StartingFrame { get; set; }
 
     /// <summary>
-    /// The countdown till the next frame tick
+    /// The countdown in milliseconds till the next frame tick
     /// </summary>
-    public int FrameTick { get; set; }
+    public float FrameTick { get; set; }
 
     /// <summary>
     /// The amount of frames that exist

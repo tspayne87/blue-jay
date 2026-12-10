@@ -172,6 +172,78 @@ namespace BlueJay.Events.Test
     }
 
     [Fact]
+    public void DelayedEventReachesAListenerAddedDuringTheDelay()
+    {
+      _delta.Setup(x => x.Delta).Returns(100);
+      var received = new List<int>();
+
+      _queue.DispatchDelayedEvent(7, 300);
+      Run();
+      _queue.AddEventListener<int>(x => { received.Add(x); return true; });
+      Run();
+      Assert.Empty(received);
+
+      Run();
+      Assert.Equal(new[] { 7 }, received);
+    }
+
+    [Fact]
+    public void DelayedEventWithNoListenerWhenItFiresIsDropped()
+    {
+      _delta.Setup(x => x.Delta).Returns(100);
+      var received = 0;
+
+      _queue.DispatchDelayedEvent(7, 100);
+      Run();
+      _queue.AddEventListener<int>(x => { ++received; return true; });
+      Run();
+
+      Assert.Equal(0, received);
+    }
+
+    [Fact]
+    public void CancellingADelayedEventWithNoListenerYetStopsIt()
+    {
+      _delta.Setup(x => x.Delta).Returns(100);
+      var received = 0;
+
+      var pending = _queue.DispatchDelayedEvent(7, 200);
+      _queue.AddEventListener<int>(x => { ++received; return true; });
+      pending.Dispose();
+      for (var i = 0; i < 4; ++i) Run();
+
+      Assert.Equal(0, received);
+    }
+
+    [Fact]
+    public void ImmediateEventWithNoListenerIsSkipped()
+    {
+      var received = 0;
+
+      _queue.DispatchEvent(7);
+      _queue.AddEventListener<int>(x => { ++received; return true; });
+      Run();
+
+      Assert.Equal(0, received);
+    }
+
+    [Fact]
+    public void TimeoutCountsFractionalMilliseconds()
+    {
+      // 60fps frames, three of them are just over 50ms, whole milliseconds would only reach 48ms
+      _delta.Setup(x => x.Delta).Returns(16.6667f);
+      var fired = 0;
+      _queue.Timeout(() => ++fired, 50);
+
+      Run();
+      Run();
+      Assert.Equal(0, fired);
+
+      Run();
+      Assert.Equal(1, fired);
+    }
+
+    [Fact]
     public void TimeoutRunsOnceAndOthersStillRun()
     {
       _delta.Setup(x => x.Delta).Returns(100);

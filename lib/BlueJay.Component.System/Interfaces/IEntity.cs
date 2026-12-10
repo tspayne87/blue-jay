@@ -66,15 +66,16 @@ namespace BlueJay.Component.System.Interfaces
     /// </summary>
     /// <typeparam name="T">The type of addon</typeparam>
     /// <param name="addon">The addon we need to update or insert</param>
-    /// <returns>Always returns true, the addon exists on the entity after this call</returns>
+    /// <returns>Will return true if the addon was added, false if an existing addon was updated</returns>
     bool Upsert<T>(T addon) where T : struct, IAddon;
 
     /// <summary>
     /// Helper method is meant to get a specific addon
     /// </summary>
     /// <remarks>
-    /// A missing addon returns <c>default(T)</c> without any error, use <see cref="TryGetAddon{T}(out T)"/> when the
-    /// addon may not exist so a missing addon is not mistaken for a zeroed one.
+    /// A missing addon returns <c>default(T)</c>. When the framework is built in Debug it also writes a warning to the
+    /// debug output, once per entity and addon type, so the bug is easy to spot. Use <see cref="TryGetAddon{T}(out T)"/>
+    /// when the addon may not exist.
     /// </remarks>
     /// <typeparam name="T">The addon that should be gotten by this entity</typeparam>
     /// <returns>The addon, or <c>default(T)</c> if it does not exist</returns>
