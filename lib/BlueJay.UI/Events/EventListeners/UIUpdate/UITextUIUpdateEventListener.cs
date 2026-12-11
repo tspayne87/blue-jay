@@ -71,55 +71,21 @@ namespace BlueJay.UI.Events.EventListeners.UIUpdate
         var txt = entity.GetAddon<TextAddon>();
         var sa = entity.GetAddon<StyleAddon>();
 
-        if (sa.CalculatedBounds.Height == 0 && sa.CalculatedBounds.Width > 0)
+        // A fixed Height or HeightPercentage has already been applied by this point, so only the
+        // width has to be known before the text can be laid out and rendered
+        if (sa.CalculatedBounds.Width > 0)
         {
           var ta = entity.GetAddon<TextureAddon>();
+          var size = UITextRenderer.Fit(entity, ref txt, sa.CalculatedBounds.Width, _fonts);
 
-          if (ta.Texture != null)
-            ta.Texture.Dispose();
+          // Calculate the text height based on the bounds of the generated text when no height was given
+          if (sa.CalculatedBounds.Height == 0 && txt.RenderText.Length > 0)
+            sa.CalculatedBounds.Height = (int)Math.Ceiling(size.Y) + (sa.CurrentStyle.Padding?.TopBottom ?? 0);
 
-          if (!string.IsNullOrEmpty(txt.Text))
-          {
-            var result = entity.FitString(txt.Text.Trim(), sa.CalculatedBounds.Width, _fonts);
-            var finalBounds = entity.MeasureString(result, _fonts);
-            var pos = Vector2.Zero;
+          UITextRenderer.Render(_graphics, _batch, _fonts, entity, ref txt, ref ta, sa.CalculatedBounds.Width, sa.CalculatedBounds.Height);
 
-            switch (entity.GetStyle(x => x.TextAlign) ?? TextAlign.Center)
-            {
-              case TextAlign.Center:
-                pos.X = (sa.CalculatedBounds.Width - finalBounds.X) / 2;
-                break;
-              case TextAlign.Right:
-                pos.X = sa.CalculatedBounds.Width - finalBounds.X;
-                break;
-            }
-
-            // Calculate the text height based on the bounds of the generate text
-            if (sa.CalculatedBounds.Height == 0)
-            {
-              sa.CalculatedBounds.Height = (int)Math.Ceiling(finalBounds.Y) + (sa.CurrentStyle.Padding?.TopBottom ?? 0);
-            }
-
-            if (sa.CalculatedBounds.Width != 0 && sa.CalculatedBounds.Height != 0)
-            {
-              // Generate texture and add it to the texture addon so it can be rendered to the screen
-              var target = new RenderTarget2D(_graphics, sa.CalculatedBounds.Width, sa.CalculatedBounds.Height);
-              _graphics.SetRenderTarget(target);
-              _graphics.Clear(Color.Transparent);
-              _batch.Begin(samplerState: SamplerState.PointClamp);
-
-              if (entity.TryGetStyle(x => x.Font, out var font) && font != null)
-                _batch.DrawString(_fonts.SpriteFonts[font], result, pos, entity.GetStyle(x => x.TextColor) ?? Color.Black);
-              else if (entity.TryGetStyle(x => x.TextureFont, out var textureFont) && textureFont != null)
-                _batch.DrawString(_fonts.TextureFonts[textureFont], result, pos, entity.GetStyle(x => x.TextColor) ?? Color.Black, entity.GetStyle(x => x.TextureFontSize) ?? 1);
-              _batch.End();
-              _graphics.SetRenderTarget(null);
-
-              ta.Texture = ((Texture2D)target).AsContainer();
-            }
-
-            entity.Update(sa);
-          }
+          entity.Update(sa);
+          entity.Update(txt);
           entity.Update(ta);
         }
       }

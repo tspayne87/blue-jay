@@ -3,6 +3,7 @@ using BlueJay.Component.System.Interfaces;
 using BlueJay.Events;
 using BlueJay.Events.Interfaces;
 using BlueJay.Common.Events.Touch;
+using BlueJay.UI.Addons;
 using BlueJay.UI.Services;
 using Microsoft.Xna.Framework;
 
@@ -65,7 +66,7 @@ namespace BlueJay.UI.Events.EventListeners
         }
       }
 
-      if (_service.FocusedEntity != null)
+      if (_service.FocusedEntity != null && _service.FocusedEntity != foundEntity)
       {
         _eventQueue.DispatchEvent(new BlurEvent(), _service.FocusedEntity);
         _service.FocusedEntity = null;
@@ -89,6 +90,10 @@ namespace BlueJay.UI.Events.EventListeners
     /// <returns>Will return true if the position is in the bounds of the entity</returns>
     private bool Contains(IEntity entity, Vector2 position)
     {
+      // Text is never a hit target, the same as the mouse listeners, so touches land on the element that owns the text
+      if (entity.Contains<TextAddon>())
+        return false;
+
       var ba = entity.GetAddon<BoundsAddon>();
       var pa = entity.GetAddon<PositionAddon>();
 

@@ -48,6 +48,7 @@ namespace BlueJay.UI.Events.EventListeners.UIUpdate
         if (la.Children.Count == 0)
         {
           sa.CalculatedBounds.Height = extraHeight;
+          entity.Update(sa);
           return;
         }
 
@@ -69,9 +70,8 @@ namespace BlueJay.UI.Events.EventListeners.UIUpdate
         }
         height += maxHeight;
 
-        sa.CalculatedBounds.Height = height + (sa.CurrentStyle.Padding?.TopBottom ?? 0) + (pos * sa.CurrentStyle.ColumnGap.X);
-
-        var test = entity.PrintUIStructure();
+        // ColumnGap.Y is the gap between rows, matching how UIPositionUIUpdateEventListener places them
+        sa.CalculatedBounds.Height = height + (sa.CurrentStyle.Padding?.TopBottom ?? 0) + (pos * sa.CurrentStyle.ColumnGap.Y);
         entity.Update(sa);
       }
     }

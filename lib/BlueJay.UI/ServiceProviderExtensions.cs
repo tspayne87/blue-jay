@@ -8,6 +8,7 @@ using BlueJay.Common.Systems;
 using BlueJay.UI.Addons;
 using BlueJay.UI.Events.EventListeners;
 using BlueJay.UI.Events.EventListeners.UIUpdate;
+using BlueJay.UI.Services;
 using BlueJay.UI.Systems;
 using BlueJay.Common.Events;
 using BlueJay.UI.Events;
@@ -68,6 +69,53 @@ namespace BlueJay.UI
     }
 
     /// <summary>
+    /// Method is meant to remove a ui entity and all of its children, detaching it from its parent's lineage,
+    /// clearing focus if it was focused and disposing any texture the UI generated for it
+    /// </summary>
+    /// <remarks>
+    /// Textures loaded from content (UI textures and sprites) are left alone, the content manager owns those
+    /// </remarks>
+    /// <param name="provider">The service provider we will use to find the collection</param>
+    /// <param name="entity">The ui entity we want to remove</param>
+    public static void RemoveUIEntity(this IServiceProvider provider, IEntity entity)
+    {
+      if (entity.Contains<LineageAddon>())
+      {
+        var la = entity.GetAddon<LineageAddon>();
+
+        // Copy the children since each child removes itself from this list
+        foreach (var child in la.Children.ToArray())
+          provider.RemoveUIEntity(child);
+
+        if (la.Parent != null && la.Parent.Contains<LineageAddon>())
+        {
+          var pla = la.Parent.GetAddon<LineageAddon>();
+          pla.Children.Remove(entity);
+          la.Parent.Update(pla);
+        }
+      }
+
+      // Only dispose textures that the UI generated itself, text is always generated and backgrounds bump StyleUpdates
+      if (entity.Contains<TextureAddon>())
+      {
+        var ta = entity.GetAddon<TextureAddon>();
+        var generated = entity.Contains<TextAddon>() || (entity.Contains<StyleAddon>() && entity.GetAddon<StyleAddon>().StyleUpdates > 0);
+        if (generated && ta.Texture != null)
+        {
+          ta.Texture.Dispose();
+          ta.Texture = null;
+          entity.Update(ta);
+        }
+      }
+
+      var service = provider.GetService<UIService>();
+      if (service != null && service.FocusedEntity == entity)
+        service.FocusedEntity = null;
+
+      provider.RemoveEntity(entity);
+    }
+
+    /// <summary>
     /// Method is meant to add all the UI systems in their correct orders
     /// </summary>
     /// <param name="provider">The service provider we will use to find the collection and build out the object with</param>
@@ -86,6 +134,8 @@ namespace BlueJay.UI
       provider.AddEventListener<UITextUIUpdateEventListener, UIUpdateEvent>();
       provider.AddEventListener<UIHeightUIUpdateEventListener, UIUpdateEvent>();
       provider.AddEventListener<UITemplateUIUpdateEventListener, UIUpdateEvent>();
+      // Registered a second time on purpose: HeightPercentage children need their parent's height, which is only known
+      // after the content heights and stretch templates above have run. This goes away with the Tier 3 layout rewrite.
       provider.AddEventListener<UICalculateHeightUIUpdateEventListener, UIUpdateEvent>();
       provider.AddEventListener<UIPositionUIUpdateEventListener, UIUpdateEvent>();
       provider.AddEventListener<UIBoundsTriggerUIUpdateEventListener, UIUpdateEvent>();

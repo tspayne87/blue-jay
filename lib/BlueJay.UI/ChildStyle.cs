@@ -62,17 +62,18 @@ namespace BlueJay.UI
     /// <inheritdoc />
     public override int? TextureFontSize { get => base.TextureFontSize ?? Parent?.TextureFontSize; set => base.TextureFontSize = value; }
 
-    /// All the following properties need to use the parent props and not itself
+    /// The grid properties fall back to the parent like every other property, but setting them only
+    /// changes this style so a hover style can never overwrite the base style
     /// <inheritdoc />
-    public override int GridColumns { get => Parent?.GridColumns ?? 1; set { if (Parent != null) Parent.GridColumns = value; } }
+    public override int GridColumns { get => LocalGridColumns ?? Parent?.GridColumns ?? 1; set => base.GridColumns = value; }
 
     /// <inheritdoc />
-    public override int ColumnSpan { get => Parent?.ColumnSpan ?? 1; set { if (Parent != null) Parent.ColumnSpan = value; } }
+    public override int ColumnSpan { get => LocalColumnSpan ?? Parent?.ColumnSpan ?? 1; set => base.ColumnSpan = value; }
 
     /// <inheritdoc />
-    public override int ColumnOffset { get => Parent?.ColumnOffset ?? 0; set { if (Parent != null) Parent.ColumnOffset = value; } }
+    public override int ColumnOffset { get => LocalColumnOffset ?? Parent?.ColumnOffset ?? 0; set => base.ColumnOffset = value; }
 
     /// <inheritdoc />
-    public override Point ColumnGap { get => Parent?.ColumnGap ?? Point.Zero; set { if (Parent != null) Parent.ColumnGap = value; } }
+    public override Point ColumnGap { get => LocalColumnGap ?? Parent?.ColumnGap ?? Point.Zero; set => base.ColumnGap = value; }
   }
 }

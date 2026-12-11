@@ -202,6 +202,26 @@ namespace BlueJay.UI
     public virtual int? TextureFontSize { get => _textureFontSize ?? Parent?.TextureFontSize; set { if (value != null) _textureFontSize = Math.Max(value ?? 1, 1); else _textureFontSize = null; } }
 
     /// <summary>
+    /// The grid column value set directly on this style, null if it was never set
+    /// </summary>
+    protected int? LocalGridColumns => _gridColumns;
+
+    /// <summary>
+    /// The column gap value set directly on this style, null if it was never set
+    /// </summary>
+    protected Point? LocalColumnGap => _columnGap;
+
+    /// <summary>
+    /// The column span value set directly on this style, null if it was never set
+    /// </summary>
+    protected int? LocalColumnSpan => _columnSpan;
+
+    /// <summary>
+    /// The column offset value set directly on this style, null if it was never set
+    /// </summary>
+    protected int? LocalColumnOffset => _columnOffset;
+
+    /// <summary>
     /// Helper method to determine if a circular refernce would happen
     /// </summary>
     /// <param name="t">The style we are determining if a circular refernce would happen</param>

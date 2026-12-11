@@ -44,7 +44,7 @@ namespace BlueJay.UI.Factories
       entity.Add(new StyleAddon(style, hoverStyle));
       entity.Add(new TextureAddon());
       entity.Add(new PositionAddon());
-      entity.Add(new ColorAddon());
+      entity.Add(new ColorAddon(Color.White));
       entity.Add(new BoundsAddon());
       return entity;
     }

@@ -23,14 +23,16 @@ namespace BlueJay.UI.Addons
       get => _style;
       set
       {
-        var style = _hoverStyle;
-        while (style?.Parent != null)
+        // Walk the hover style chain and re-point whichever link referenced the old base style
+        Style? style = _hoverStyle;
+        while (style != null)
         {
           if (style.Parent == _style)
           {
             style.Parent = value;
             break;
           }
+          style = style.Parent;
         }
         _style = value;
       }

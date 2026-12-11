@@ -66,7 +66,7 @@ namespace BlueJay.UI.Events.EventListeners
           {
             if (sa.Hovering)
             {
-              _eventQueue.DispatchEvent(new StyleUpdateEvent(entity));
+              _eventQueue.DispatchEvent(new StyleUpdateEvent(entity, true));
               _eventQueue.DispatchEvent(new MouseLeaveEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, entity);
             }
 
@@ -88,7 +88,7 @@ namespace BlueJay.UI.Events.EventListeners
           _eventQueue.DispatchEvent(new HoverEvent(evt.Data.Position), hoverEntity);
           if (!sa.Hovering)
           {
-            _eventQueue.DispatchEvent(new StyleUpdateEvent(hoverEntity));
+            _eventQueue.DispatchEvent(new StyleUpdateEvent(hoverEntity, true));
             _eventQueue.DispatchEvent(new MouseEnterEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, hoverEntity);
           }
 

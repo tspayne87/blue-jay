@@ -176,17 +176,9 @@ namespace BlueJay.UI.Component.Nodes
           foreach (var child in Children)
             child.Dispose();
 
+          // Detaches from the parent lineage, clears focus and disposes generated textures before removing
           if (_serviceProvider != null && Entity != null)
-          {
-            var la = Entity.GetAddon<LineageAddon>();
-            if (la.Parent != null)
-            {
-              var pla = la.Parent.GetAddon<LineageAddon>();
-              pla.Children.Remove(Entity);
-              la.Parent.Update(pla);
-            }
-            _serviceProvider.RemoveEntity(Entity);
-          }
+            _serviceProvider.RemoveUIEntity(Entity);
 
           foreach (var item in Disposables)
             item.Dispose();

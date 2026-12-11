@@ -18,7 +18,7 @@ namespace BlueJay.UI.Systems
     /// <summary>
     /// The entities that we are going to draw to the screen
     /// </summary>
-    private readonly IQuery<PositionAddon, BoundsAddon> _entities;
+    private readonly IQuery _entities;
 
     /// <summary>
     /// The font collection need to render stuff to the screen
@@ -36,7 +36,7 @@ namespace BlueJay.UI.Systems
     {
       _batch = batch;
       _fonts = fonts;
-      _entities = entities;
+      _entities = entities.WhereLayer(UIStatic.LayerName);
     }
 
     /// <inheritdoc />

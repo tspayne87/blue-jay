@@ -84,7 +84,7 @@ namespace BlueJay.UI.Events.EventListeners.UIUpdate
           {
             var pGap = psa?.CurrentStyle.ColumnGap ?? Point.Zero;
 
-            sa.CalculatedBounds.Height = (pHeight - height - (pos * pGap.X)) / diviser;
+            sa.CalculatedBounds.Height = (pHeight - height - (pos * pGap.Y)) / diviser;
             entity.Update(sa);
           }
         }
