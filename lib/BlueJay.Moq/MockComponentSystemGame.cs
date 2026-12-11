@@ -93,7 +93,8 @@ namespace BlueJay.Moq
     /// Constructor is meant to include various mocks and get the game setup and ready for testing
     /// the codebase
     /// </summary>
-    public MockComponentSystemGame()
+    /// <param name="configure">Optional callback to register extra services, such as library services, before the provider is built</param>
+    public MockComponentSystemGame(Action<IServiceCollection>? configure = null)
     {
       var serviceCollection = new ServiceCollection()
         .AddSingleton<IContentManagerContainer>(Content)
@@ -104,6 +105,8 @@ namespace BlueJay.Moq
         .AddBlueJayEvents()
         .AddBlueJaySystem()
         .AddBlueJay();
+
+      configure?.Invoke(serviceCollection);
 
       _root = serviceCollection.BuildServiceProvider();
       _scope = _root.CreateScope();

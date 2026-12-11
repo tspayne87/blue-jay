@@ -7,26 +7,21 @@ using BlueJay.Events;
 using BlueJay.Events.Interfaces;
 using BlueJay.UI.Addons;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
+using BlueJay.UI.Rendering;
 
 namespace BlueJay.UI.Events.EventListeners.UIUpdate
 {
   internal class UITextUIUpdateEventListener : EventListener<UIUpdateEvent>
   {
     /// <summary>
-    /// The current graphic device we are working with
+    /// The renderer used to create the text textures
     /// </summary>
-    private readonly GraphicsDevice _graphics;
+    private readonly IUITextureRenderer _renderer;
 
     /// <summary>
     /// The current layer of entities that we are working with
     /// </summary>
     private readonly IQuery _query;
-
-    /// <summary>
-    /// The sprite batch to draw to the screen
-    /// </summary>
-    private readonly ISpriteBatchContainer _batch;
 
     /// <summary>
     /// The global sprite font that should be used
@@ -36,14 +31,12 @@ namespace BlueJay.UI.Events.EventListeners.UIUpdate
     /// <summary>
     /// Constructor to injection the layer collection into the listener
     /// </summary>
-    /// <param name="graphics">The current graphic device we are working with</param>
-    /// <param name="batch">The sprite batch to draw to the screen</param>
+    /// <param name="renderer">The renderer used to create the text textures</param>
     /// <param name="fonts">The global sprite font that should be used</param>
     /// <param name="query">The current layer of entities that we are working with</param>
-    public UITextUIUpdateEventListener(GraphicsDevice graphics, ISpriteBatchContainer batch, IFontCollection fonts, IQuery query)
+    public UITextUIUpdateEventListener(IUITextureRenderer renderer, IFontCollection fonts, IQuery query)
     {
-      _batch = batch;
-      _graphics = graphics;
+      _renderer = renderer;
       _fonts = fonts;
       _query = query.WhereLayer(UIStatic.LayerName);
     }
@@ -82,7 +75,7 @@ namespace BlueJay.UI.Events.EventListeners.UIUpdate
           if (sa.CalculatedBounds.Height == 0 && txt.RenderText.Length > 0)
             sa.CalculatedBounds.Height = (int)Math.Ceiling(size.Y) + (sa.CurrentStyle.Padding?.TopBottom ?? 0);
 
-          UITextRenderer.Render(_graphics, _batch, _fonts, entity, ref txt, ref ta, sa.CalculatedBounds.Width, sa.CalculatedBounds.Height);
+          UITextRenderer.Render(_renderer, _fonts, entity, ref txt, ref ta, sa.CalculatedBounds.Width, sa.CalculatedBounds.Height);
 
           entity.Update(sa);
           entity.Update(txt);

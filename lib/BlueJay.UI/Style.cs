@@ -6,6 +6,17 @@ namespace BlueJay.UI
   /// <summary>
   /// Style class meant to manipulate the appearance of UI elements
   /// </summary>
+  /// <remarks>
+  /// Values can come from three places, and each one has a single job:
+  /// <list type="bullet">
+  ///   <item><b>Entity lineage</b> (CSS-like inheritance): only the text properties <see cref="Font"/>, <see cref="TextureFont"/>,
+  ///   <see cref="TextureFontSize"/>, <see cref="TextColor"/> and <see cref="TextAlign"/> are looked up through parent elements,
+  ///   using <see cref="IEntityExtensions.GetStyle{T}"/>. Sizes, offsets, padding and the grid never inherit from parent elements.</item>
+  ///   <item><see cref="Parent"/>: chains one style object to another. The text properties above (except TextAlign) fall back to it.</item>
+  ///   <item><see cref="ChildStyle"/>: every property falls back to its parent style. This is how a hover style only overrides
+  ///   what it sets and keeps everything else from the base style.</item>
+  /// </list>
+  /// </remarks>
   public class Style
   {
 
@@ -71,7 +82,7 @@ namespace BlueJay.UI
         if (WouldCreateCircularReference(this))
         {
           _parent = oldParent;
-          // TODO: Need to send a warning
+          throw new ArgumentException("Setting this parent would make the style its own ancestor", nameof(value));
         }
       }
     }
@@ -249,6 +260,7 @@ namespace BlueJay.UI
       if (merge.HorizontalAlign != null) HorizontalAlign = merge.HorizontalAlign;
       if (merge.VerticalAlign != null) VerticalAlign = merge.VerticalAlign;
       if (merge.Position != null) Position = merge.Position;
+      if (merge.Overflow != null) Overflow = merge.Overflow;
       if (merge.NinePatch != null) NinePatch = merge.NinePatch;
       if (merge._textColor != null) TextColor = merge._textColor;
       if (merge.BackgroundColor != null) BackgroundColor = merge.BackgroundColor;

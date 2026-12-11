@@ -55,7 +55,7 @@ namespace BlueJay.UI.Addons
     /// <summary>
     /// The current grid position this item should be in
     /// </summary>
-    public Point GridPosition { get; set; }
+    internal Point GridPosition { get; set; }
 
     /// <summary>
     /// The current style that we should be using
@@ -70,12 +70,12 @@ namespace BlueJay.UI.Addons
     /// <summary>
     /// The amount of style updates that have occured
     /// </summary>
-    public int StyleUpdates { get; set; }
+    internal int StyleUpdates { get; set; }
 
     /// <summary>
     /// The current calculated bounds for this frame
     /// </summary>
-    public Rectangle CalculatedBounds;
+    internal Rectangle CalculatedBounds;
 
     /// <summary>
     /// Constructor to give a default to the style component

@@ -80,7 +80,15 @@ namespace BlueJay.UI.Component.Nodes
       )
       {
 
-        var entity = Scope.ServiceProvider.AddUISprite(_assetNameAttr.Value, frameCount, frameTickAmount, colsAttr, rowsAttr, frameAttr, style, parent?.Entity);
+        var options = new UITextureOptions(_assetNameAttr.Value)
+        {
+          FrameCount = frameCount,
+          FrameTickAmount = frameTickAmount,
+          Columns = colsAttr,
+          Rows = rowsAttr,
+          Frame = frameAttr,
+        };
+        var entity = Scope.ServiceProvider.AddUITexture(options, style, parent?.Entity);
         return new List<UIEntity>() { CreateUIElement(entity) };
       }
       throw new Exception();

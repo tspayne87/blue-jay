@@ -8,6 +8,7 @@ using BlueJay.Common.Systems;
 using BlueJay.UI.Addons;
 using BlueJay.UI.Events.EventListeners;
 using BlueJay.UI.Events.EventListeners.UIUpdate;
+using BlueJay.UI.Rendering;
 using BlueJay.UI.Services;
 using BlueJay.UI.Systems;
 using BlueJay.Common.Events;
@@ -118,14 +119,34 @@ namespace BlueJay.UI
     /// <summary>
     /// Method is meant to add all the UI systems in their correct orders
     /// </summary>
+    /// <remarks>
+    /// Requires <see cref="ServiceCollectionExtensions.AddUI"/> to have been called on the service collection
+    /// </remarks>
     /// <param name="provider">The service provider we will use to find the collection and build out the object with</param>
     /// <returns>Will return the entity that was created and added to the collection</returns>
     public static IServiceProvider AddUISystems(this IServiceProvider provider)
     {
       // Add Component systems
       provider.AddSystem<ViewportSystem>();
-      provider.AddSystem<UIPositionSystem>();
       provider.AddSystem<FrameUpdateSystem>();
+      provider.AddEventListener<ViewportChangeEventListener, ViewportChangeEvent>();
+
+      return provider.AddUILayout();
+    }
+
+    /// <summary>
+    /// Adds the layout listeners, the position system and the style listener. Split out from <see cref="AddUISystems"/>
+    /// so layout can run without the viewport system, which needs a real graphics device
+    /// </summary>
+    /// <remarks>
+    /// The listeners get the texture renderer from DI, so <see cref="ServiceCollectionExtensions.AddUI"/> has to be called
+    /// on the service collection first
+    /// </remarks>
+    /// <param name="provider">The service provider we will use to find the collection and build out the object with</param>
+    /// <returns>Will return the service provider for chaining</returns>
+    internal static IServiceProvider AddUILayout(this IServiceProvider provider)
+    {
+      provider.AddSystem<UIPositionSystem>();
 
       // Add event listeners
       provider.AddEventListener<UIGridCalculationUIUpdateEventListener, UIUpdateEvent>();
@@ -139,8 +160,6 @@ namespace BlueJay.UI
       provider.AddEventListener<UICalculateHeightUIUpdateEventListener, UIUpdateEvent>();
       provider.AddEventListener<UIPositionUIUpdateEventListener, UIUpdateEvent>();
       provider.AddEventListener<UIBoundsTriggerUIUpdateEventListener, UIUpdateEvent>();
-
-      provider.AddEventListener<ViewportChangeEventListener, ViewportChangeEvent>();
 
       provider.AddEventListener<UIStyleUpdateEventListener, StyleUpdateEvent>();
       return provider;
@@ -208,7 +227,13 @@ namespace BlueJay.UI
       return provider;
     }
 
-    public static string GetUIDebugStructureString(this IServiceProvider provider)
+    /// <summary>
+    /// Builds a string showing the tree of UI elements, one element per line indented by depth
+    /// </summary>
+    /// <param name="provider">The service provider we will use to find the UI entities</param>
+    /// <param name="includeLayout">If each line should also show the position, grid position and bounds of the element</param>
+    /// <returns>Will return the debug string, empty when there is no UI</returns>
+    public static string GetUIDebugStructureString(this IServiceProvider provider, bool includeLayout = false)
     {
       var query = provider.GetRequiredService<IQuery<LineageAddon>>().WhereLayer(UIStatic.LayerName);
       var sb = new StringBuilder();
@@ -217,11 +242,16 @@ namespace BlueJay.UI
       {
         var la = item.GetAddon<LineageAddon>();
         if (la.Parent == null)
-          sb.AppendLine(item.PrintUIStructure());
+          sb.AppendLine(item.PrintUIStructure(includeLayout));
       }
       return sb.ToString().Trim();
     }
 
+    /// <summary>
+    /// Finds the first UI entity that has no parent
+    /// </summary>
+    /// <param name="provider">The service provider we will use to find the UI entities</param>
+    /// <returns>Will return the first root UI entity, null when there is no UI</returns>
     public static IEntity? GetFirstUIRootEntity(this IServiceProvider provider)
     {
       var query = provider.GetRequiredService<IQuery<LineageAddon>>()
@@ -236,23 +266,31 @@ namespace BlueJay.UI
       return null;
     }
 
-    internal static string PrintUIStructure(this IEntity entity, int tab = 2, int indentAmount = 2, char tabChar = '-')
+    internal static string PrintUIStructure(this IEntity entity, bool includeLayout = false, int tab = 2, int indentAmount = 2, char tabChar = '-')
     {
       var sb = new StringBuilder();
       var la = entity.GetAddon<LineageAddon>();
       var ta = entity.GetAddon<TextAddon>();
-      var sa = entity.GetAddon<StyleAddon>();
-      var pa = entity.GetAddon<PositionAddon>();
 
       sb.Append(tabChar.Explode(tab));
       sb.Append(' ');
 
-      var line = entity.Contains<TextAddon>() ? $"Text: '{ta.Text}'" : "Container";
-      line += $" | Position: {pa.Position} | Grid Position: {sa.GridPosition} | Bounds: {sa.CalculatedBounds}";
-      sb.AppendLine(line);
+      if (includeLayout)
+      { // Bounds come from the bounds addon, the style addon's calculated bounds are scratch space cleared after each layout
+        var sa = entity.GetAddon<StyleAddon>();
+        var pa = entity.GetAddon<PositionAddon>();
+        var ba = entity.GetAddon<BoundsAddon>();
+        var line = entity.Contains<TextAddon>() ? $"Text: '{ta.Text}'" : "Container";
+        line += $" | Position: {pa.Position} | Grid Position: {sa.GridPosition} | Bounds: {ba.Bounds}";
+        sb.AppendLine(line);
+      }
+      else
+      {
+        sb.AppendLine(entity.Contains<TextAddon>() ? $"Text: {ta.Text}" : "Container");
+      }
 
       foreach (var child in la.Children)
-        sb.AppendLine(child.PrintUIStructure(tab + indentAmount, indentAmount, tabChar));
+        sb.AppendLine(child.PrintUIStructure(includeLayout, tab + indentAmount, indentAmount, tabChar));
       return sb.ToString().Trim();
     }
 

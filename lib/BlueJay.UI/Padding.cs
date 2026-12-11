@@ -5,27 +5,45 @@ namespace BlueJay.UI
   /// <summary>
   /// The padding that should surround the current element
   /// </summary>
-  public struct Padding
+  /// <remarks>
+  /// The constructors follow the CSS shorthand order. One value sets every side, two values are (vertical, horizontal),
+  /// three are (top, horizontal, bottom) and four are (top, right, bottom, left). The Point, Vector2, Vector3 and Vector4
+  /// constructors read their components in that same order, which is how JayTML styles such as "Padding: 10, 5" build it.
+  /// </remarks>
+  public readonly record struct Padding
   {
+    /// <summary>
+    /// Padding with every side set to zero
+    /// </summary>
+    public static readonly Padding Zero = new Padding(0);
+
+    /// <summary>
+    /// Shrinks the rectangle by this padding, giving the area the content of an element has to work with
+    /// </summary>
+    /// <param name="bounds">The bounds of the element</param>
+    /// <returns>Will return the content bounds of the element</returns>
+    public Rectangle Shrink(Rectangle bounds)
+      => new Rectangle(bounds.X + Left, bounds.Y + Top, bounds.Width - LeftRight, bounds.Height - TopBottom);
+
     /// <summary>
     /// The top amount of padding for an element
     /// </summary>
-    public int Top { get; set; }
+    public int Top { get; init; }
 
     /// <summary>
     /// The right amount of padding for an element
     /// </summary>
-    public int Right { get; set; }
+    public int Right { get; init; }
 
     /// <summary>
     /// The bottom amount of padding for an element
     /// </summary>
-    public int Bottom { get; set; }
+    public int Bottom { get; init; }
 
     /// <summary>
     /// The left amount of padding for an element
     /// </summary>
-    public int Left { get; set; }
+    public int Left { get; init; }
 
     /// <summary>
     /// The combination of top and bottom together

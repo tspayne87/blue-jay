@@ -23,22 +23,19 @@ namespace BlueJay.UI.Factories
     {
       var content = provider.GetRequiredService<IContentManagerContainer>();
       var texture = content.Load<ITexture2DContainer>(options.AssetName);
-      style = style ?? new Style();
-      style.Width = texture.Width;
-      style.Height = texture.Height;
+      var columns = Math.Max(options.Columns ?? 1, 1);
+      var rows = Math.Max(options.Rows ?? 1, 1);
+
+      // Work on a copy so the caller's style is left alone, and size the element to one frame of the sheet
+      style = UIFactoryHelper.Copy(style);
+      style.Width = texture.Width / columns;
+      style.Height = texture.Height / rows;
       style.NinePatch = null;
       style.BackgroundColor = null;
 
-      var entity = provider.AddUIEntity(parent);
-      entity.Active = parent?.Active ?? true;
-      entity.Add(new StyleAddon(style));
-      entity.Add(new TextureAddon(texture));
+      var entity = UIFactoryHelper.AddUIAddons(provider.AddUIEntity(parent), parent, style, null, texture);
       entity.Add(new FrameAddon(options.FrameCount ?? 1, options.FrameTickAmount ?? 0, options.Frame ?? 0, options.StartingFrame));
-      entity.Add(new SpriteSheetAddon(options.Columns ?? 1, options.Rows ?? 1));
-      entity.Add(new PositionAddon());
-      entity.Add(new ColorAddon(Color.White));
-      entity.Add(new BoundsAddon());
-
+      entity.Add(new SpriteSheetAddon(columns, rows));
       return entity;
     }
   }

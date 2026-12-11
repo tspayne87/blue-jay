@@ -7,7 +7,7 @@ using BlueJay.Events;
 using BlueJay.Events.Interfaces;
 using BlueJay.UI.Addons;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
+using BlueJay.UI.Rendering;
 
 namespace BlueJay.UI.Events.EventListeners
 {
@@ -17,24 +17,18 @@ namespace BlueJay.UI.Events.EventListeners
   internal class UIStyleUpdateEventListener : EventListener<StyleUpdateEvent>
   {
     /// <summary>
-    /// The current graphic device we are working with
+    /// The renderer used to create the background and text textures
     /// </summary>
-    private readonly GraphicsDevice _graphics;
-
-    /// <summary>
-    /// The sprite batch to draw to the screen
-    /// </summary>
-    private readonly ISpriteBatchContainer _batch;
+    private readonly IUITextureRenderer _renderer;
 
     /// <summary>
     /// Constructor to build out the event listener to update the texture for the ninepatch
     /// </summary>
-    /// <param name="graphics">The current graphic device we are working with</param>
-    /// <param name="batch">The sprite batch to draw to the screen</param>
-    public UIStyleUpdateEventListener(GraphicsDevice graphics, ISpriteBatchContainer batch, IFontCollection fonts)
+    /// <param name="renderer">The renderer used to create the background and text textures</param>
+    /// <param name="fonts">The font collection used when text needs to be redrawn</param>
+    public UIStyleUpdateEventListener(IUITextureRenderer renderer, IFontCollection fonts)
     {
-      _graphics = graphics;
-      _batch = batch;
+      _renderer = renderer;
       _fonts = fonts;
     }
 
@@ -70,25 +64,9 @@ namespace BlueJay.UI.Events.EventListeners
 
           if (ba.Bounds.Width > 0 && ba.Bounds.Height > 0)
           {
-            // Create a render target and generate the ninepatch texture so we do not have todo this expensive operation
-            // each frame of the game
-            var target = new RenderTarget2D(_graphics, ba.Bounds.Width, ba.Bounds.Height);
-            _graphics.SetRenderTarget(target);
-            _graphics.Clear(Color.Transparent);
-            _batch.Begin();
-            if (sa.CurrentStyle.NinePatch != null)
-            {
-              _batch.DrawNinePatch(sa.CurrentStyle.NinePatch, ba.Bounds.Width, ba.Bounds.Height, Vector2.Zero, Color.White);
-            }
-            else if (sa.CurrentStyle.BackgroundColor != null)
-            {
-              _batch.DrawRectangle(ba.Bounds.Width, ba.Bounds.Height, Vector2.Zero, sa.CurrentStyle.BackgroundColor.Value);
-            }
-            _batch.End();
-            _graphics.SetRenderTarget(null);
-
+            // Generate the background texture once so we do not have todo this expensive operation each frame of the game
             sa.StyleUpdates++;
-            ta.Texture = ((Texture2D)target).AsContainer();
+            ta.Texture = _renderer.RenderBackground(sa.CurrentStyle.NinePatch, sa.CurrentStyle.BackgroundColor, ba.Bounds.Width, ba.Bounds.Height);
           }
 
           evt.Data.Entity.Update(sa);
@@ -118,7 +96,7 @@ namespace BlueJay.UI.Events.EventListeners
           {
             var ba = child.GetAddon<BoundsAddon>();
             var ta = child.GetAddon<TextureAddon>();
-            UITextRenderer.Render(_graphics, _batch, _fonts, child, ref txt, ref ta, ba.Bounds.Width, ba.Bounds.Height);
+            UITextRenderer.Render(_renderer, _fonts, child, ref txt, ref ta, ba.Bounds.Width, ba.Bounds.Height);
             child.Update(txt);
             child.Update(ta);
           }

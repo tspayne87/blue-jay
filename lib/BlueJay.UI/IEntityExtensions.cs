@@ -1,5 +1,6 @@
 ﻿using BlueJay.Component.System.Interfaces;
 using BlueJay.UI.Addons;
+using BlueJay.UI.Rendering;
 using Microsoft.Xna.Framework;
 
 namespace BlueJay.UI
@@ -24,8 +25,12 @@ namespace BlueJay.UI
     }
 
     /// <summary>
-    /// The current style we need to find on the entity
+    /// Finds an inherited style value, checking the entity's current style and then each ancestor's current style
     /// </summary>
+    /// <remarks>
+    /// Only use this for the inherited text properties (Font, TextureFont, TextureFontSize, TextColor and TextAlign).
+    /// Other properties such as Width or Padding belong to a single element and should be read from its own style.
+    /// </remarks>
     /// <typeparam name="T">The type of object found on the style</typeparam>
     /// <param name="entity">The entity we are loading the style from</param>
     /// <param name="expression">The expression to use when searching for the property on the style</param>
@@ -58,10 +63,8 @@ namespace BlueJay.UI
     {
       if (entity == null) return string.Empty;
 
-      if (entity.TryGetStyle(x => x.Font, out var font) && font != null)
-        return fonts.SpriteFonts[font].FitString(str, width);
-      if (entity.TryGetStyle(x => x.TextureFont, out var textureFont) && textureFont != null)
-        return fonts.TextureFonts[textureFont].FitString(str, width, entity.GetStyle(x => x.TextureFontSize) ?? 1);
+      if (UIFont.TryResolve(entity, fonts, out var font))
+        return TextWrapper.Wrap(str, width, x => font.Measure(x).X);
       return str;
     }
 
@@ -76,11 +79,7 @@ namespace BlueJay.UI
     {
       if (entity == null) return Vector2.Zero;
 
-      if (entity.TryGetStyle(x => x.Font, out var font) && font != null)
-        return fonts.SpriteFonts[font].MeasureString(str);
-      if (entity.TryGetStyle(x => x.TextureFont, out var textureFont) && textureFont != null)
-        return fonts.TextureFonts[textureFont].MeasureString(str, entity.GetStyle(x => x.TextureFontSize) ?? 1);
-      return Vector2.Zero;
+      return UIFont.TryResolve(entity, fonts, out var font) ? font.Measure(str) : Vector2.Zero;
     }
   }
 }
