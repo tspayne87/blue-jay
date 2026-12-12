@@ -1,8 +1,71 @@
 # BlueJay UI
 The bluejay UI is meant to allow for quick and easy creation of UI elements for games.  It gives a collection of service privider extension methods meant to add entities with various components attached to them.  It also handles a very basic styling system that is meant to change how each element looks.  UI elements will act similarly to how the DOM works in the browser.
 
+## Setup
+- `AddUI()` on the service collection registers the texture renderer, the `UIService` and the per-view layout and pointer services. It is required.
+- `AddUISystems()` adds layout, `AddUIRenderSystems()` draws the UI, and `AddUIMouseSupport()`, `AddUITouchSupport()` and `AddUIKeyboardSupport()` add input.
+- A view that shows UI needs `AddUIRenderSystems()`. The common `RenderingSystem` only draws an element's texture (its text, image or sprite), never its background or nine patch. Register the UI renderer after the game's renderers so the UI is drawn on top.
+
 ## Elements
 Elements can be added into each other and need to know about their children as well as the child knowing about its parent.  Elements will be styled with vary basic styles see the style class in the project for more details.
 
+- Elements are entities on the `UI` layer with a `LineageAddon` for the parent and children.
+- Add them with `AddContainer`, `AddText` and `AddUITexture`.
+- Remove them with `RemoveUIEntity`. It removes the children as well, detaches the element from its parent, clears focus and pointer capture, and disposes the textures the UI generated. Textures loaded from content are left to the content manager.
+- An inactive element is `display: none`: it takes no grid cell and no height.
+
+## Styles
+A `Style` holds sizes, padding, grid settings, offsets, alignment, colors and fonts. Values come from three places:
+- **Text properties** (font, texture font, text color, text align) are inherited down the element tree.
+- **`Style.Parent`** lets a style fall back to another style.
+- **The hover style** (`ChildStyle`) is used while the pointer is over the element, and falls back to the base style for anything it does not set.
+
+Elements are placed on a grid. `GridColumns` and `ColumnGap` belong to the parent, and `ColumnSpan` and `ColumnOffset` to the child. `ColumnOffset` skips cells, and the skipped cells flow on to the next row, so an offset that reaches the end of a row works as a line break.
+
+## Layout
+Layout is done by one service per view, `UILayoutService`.
+
+**When it runs.** A `UIUpdateEvent` only asks for a layout. The layout then runs at most once per frame, from `UILayoutSystem`, when one of these happened:
+- a layout was asked for;
+- an element was added, removed, shown or hidden;
+- the pointer started or stopped hovering an element;
+- a reactive style binding in UI.Component changed.
+
+**How it runs.** It flattens the active element trees into tree order. Then it runs ordered steps over that list:
+1. grid cells;
+2. widths;
+3. fixed and percentage heights;
+4. text fitting;
+5. content heights, children before parents;
+6. stretch;
+7. percentage heights again, now that every parent has its final height;
+8. positions.
+
+It writes `BoundsAddon` (relative to the parent's content area) and `PositionAddon` (screen position), and keeps the draw order.
+
+**What gets redone.** The whole tree is laid out each time. Work is only redone when its inputs changed:
+- the text fit, when the text, width or font changes;
+- the text texture, when the text, color, font, position or size changes;
+- the nine patch texture, when the patch or size changes.
+
+## Rendering
+`UIRenderingSystem` draws in the layout's draw order: tree order, stably sorted by `ZIndex`. Each element draws its background, then its texture.
+- A plain `BackgroundColor` is one rectangle per frame.
+- Nine patches and text are drawn into textures that are cached until they change.
+
 ## Events
 The ui will mainly listen to interaction events like mouse clicks or touch presses as well as keyboard events.
+
+Mouse and touch go through one `UIPointerRouter`, so they behave the same.
+
+- **Hit testing** goes through the draw order top-most first, so a higher `ZIndex` wins. Text is never the target: a pointer over text lands on the element holding it.
+- **Bubbling.** Mouse and touch down, move and up, and `SelectEvent`, go to the target element and then to each of its parents. A listener stops the bubble by stopping propagation; an `@Event` handler in UI.Component does this by returning false.
+  - `FocusEvent`, `BlurEvent`, `MouseEnterEvent` and `MouseLeaveEvent` do not bubble.
+  - `HoverEvent` is sent to the hovered element and to each of its parents.
+- **Pointer capture.** Pressing an element captures the pointer (`UIService.PointerCapture`). Until the pointer is released, its moves and release go to that element, wherever the pointer is, so drags keep working. Capture ends on release, or when the element is removed or hidden. `CapturePointer` and `ReleasePointerCapture` hand it over or drop it.
+- **Clicks and focus.** A `SelectEvent` fires on release when the pointer is released on the pressed element or inside it. Focus moves to the clicked element. Any other press and release blurs the focused element.
+- **Touch** on the UI is not passed on to the game underneath it.
+- **Element events arrive immediately.** They are sent with `IEventQueue.DispatchEventNow`, in the same frame as the input.
+  - A listener with a target only gets events sent to that element.
+  - A listener added with a `null` target only gets the raw input.
+  - A listener added with no target at all also gets every copy sent to an element along the bubble.
