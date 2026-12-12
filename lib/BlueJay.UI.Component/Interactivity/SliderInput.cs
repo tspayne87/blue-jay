@@ -11,8 +11,12 @@ namespace BlueJay.UI.Component.Interactivity
   /// <summary>
   /// The slider component
   /// </summary>
+  /// <remarks>
+  /// Pressing the thumb captures the pointer for it, so the drag's moves and release bubble from the thumb to the
+  /// slider's container even when the pointer leaves the slider
+  /// </remarks>
   [View(@"
-<Container @MouseMove.Global=""OnMouseMove($evt)"" @MouseUp.Global=""OnMouseUp()"">
+<Container @MouseMove=""OnMouseMove($evt)"" @MouseUp=""OnMouseUp()"">
   <Container ref=""Bar"" Style=""Position: Absolute; WidthPercentage: 1; Height: 4; VerticalAlign: Center; BackgroundColor: 200, 200, 200"" />
   <Container Style=""Height: 16; Width: 16; BackgroundColor: 60, 60, 60; Padding: {{Padding}}; LeftOffset: {{LeftOffset}}"" @MouseDown=""OnMouseDown()"" />
 </Container>

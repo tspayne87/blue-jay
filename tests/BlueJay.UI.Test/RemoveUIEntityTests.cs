@@ -1,4 +1,4 @@
-using BlueJay.Common.Addons;
+﻿using BlueJay.Common.Addons;
 using BlueJay.Core.Container;
 using BlueJay.UI.Addons;
 using BlueJay.UI.Factories;
@@ -32,7 +32,10 @@ namespace BlueJay.UI.Test
     [Fact]
     public void RemovingAParentRemovesItsChildrenAndBackground()
     {
-      var root = Provider.AddContainer(new Style() { BackgroundColor = Color.Red, Height = 10, TextureFont = "Default" });
+      var patch = new Mock<ITexture2DContainer>();
+      patch.Setup(x => x.Width).Returns(9);
+      patch.Setup(x => x.Height).Returns(9);
+      var root = Provider.AddContainer(new Style() { NinePatch = new BlueJay.Core.NinePatch(patch.Object), Height = 10, TextureFont = "Default" });
       Provider.AddText("Hi", parent: root);
       Layout();
       var background = Assert.Single(Renderer.BackgroundCalls).Texture;

@@ -7,7 +7,7 @@ using BlueJay.Common.Events.Touch;
 using BlueJay.Common.Systems;
 using BlueJay.UI.Addons;
 using BlueJay.UI.Events.EventListeners;
-using BlueJay.UI.Events.EventListeners.UIUpdate;
+using BlueJay.UI.Layout;
 using BlueJay.UI.Rendering;
 using BlueJay.UI.Services;
 using BlueJay.UI.Systems;
@@ -15,6 +15,7 @@ using BlueJay.Common.Events;
 using BlueJay.UI.Events;
 using Microsoft.Extensions.DependencyInjection;
 using System.Text;
+using Microsoft.Xna.Framework;
 using BlueJay.Common.Addons;
 
 namespace BlueJay.UI
@@ -43,6 +44,7 @@ namespace BlueJay.UI
       }
 
       entity.Add(new LineageAddon(parent));
+      entity.Add(new LayoutAddon());
       return entity;
     }
 
@@ -66,6 +68,7 @@ namespace BlueJay.UI
       }
 
       entity.Add(new LineageAddon(parent));
+      entity.Add(new LayoutAddon());
       return entity;
     }
 
@@ -96,12 +99,11 @@ namespace BlueJay.UI
         }
       }
 
-      // Only dispose textures that the UI generated itself, text is always generated and backgrounds bump StyleUpdates
-      if (entity.Contains<TextureAddon>())
+      // Only dispose textures that the UI generated itself: text textures and cached nine patch backgrounds
+      if (entity.Contains<TextAddon, TextureAddon>())
       {
         var ta = entity.GetAddon<TextureAddon>();
-        var generated = entity.Contains<TextAddon>() || (entity.Contains<StyleAddon>() && entity.GetAddon<StyleAddon>().StyleUpdates > 0);
-        if (generated && ta.Texture != null)
+        if (ta.Texture != null)
         {
           ta.Texture.Dispose();
           ta.Texture = null;
@@ -109,9 +111,20 @@ namespace BlueJay.UI
         }
       }
 
+      if (entity.TryGetAddon<LayoutAddon>(out var layout) && layout.Background != null)
+      {
+        layout.DisposeBackground();
+        entity.Update(layout);
+      }
+
       var service = provider.GetService<UIService>();
       if (service != null && service.FocusedEntity == entity)
         service.FocusedEntity = null;
+      if (service != null && service.PointerCapture == entity)
+        service.ReleasePointerCapture();
+
+      // Stop drawing and hit testing it right away, the next layout would drop it anyway
+      provider.GetService<UILayoutService>()?.Forget(entity);
 
       provider.RemoveEntity(entity);
     }
@@ -135,33 +148,19 @@ namespace BlueJay.UI
     }
 
     /// <summary>
-    /// Adds the layout listeners, the position system and the style listener. Split out from <see cref="AddUISystems"/>
-    /// so layout can run without the viewport system, which needs a real graphics device
+    /// Adds the layout system and the listener that turns UIUpdateEvents into layout requests. Split out from
+    /// <see cref="AddUISystems"/> so layout can run without the viewport system, which needs a real graphics device
     /// </summary>
     /// <remarks>
-    /// The listeners get the texture renderer from DI, so <see cref="ServiceCollectionExtensions.AddUI"/> has to be called
-    /// on the service collection first
+    /// The layout service and texture renderer come from DI, so <see cref="ServiceCollectionExtensions.AddUI"/> has to be
+    /// called on the service collection first
     /// </remarks>
     /// <param name="provider">The service provider we will use to find the collection and build out the object with</param>
     /// <returns>Will return the service provider for chaining</returns>
     internal static IServiceProvider AddUILayout(this IServiceProvider provider)
     {
-      provider.AddSystem<UIPositionSystem>();
-
-      // Add event listeners
-      provider.AddEventListener<UIGridCalculationUIUpdateEventListener, UIUpdateEvent>();
-      provider.AddEventListener<UICalculateWidthUIUpdateEventListener, UIUpdateEvent>();
-      provider.AddEventListener<UICalculateHeightUIUpdateEventListener, UIUpdateEvent>();
-      provider.AddEventListener<UITextUIUpdateEventListener, UIUpdateEvent>();
-      provider.AddEventListener<UIHeightUIUpdateEventListener, UIUpdateEvent>();
-      provider.AddEventListener<UITemplateUIUpdateEventListener, UIUpdateEvent>();
-      // Registered a second time on purpose: HeightPercentage children need their parent's height, which is only known
-      // after the content heights and stretch templates above have run. This goes away with the Tier 3 layout rewrite.
-      provider.AddEventListener<UICalculateHeightUIUpdateEventListener, UIUpdateEvent>();
-      provider.AddEventListener<UIPositionUIUpdateEventListener, UIUpdateEvent>();
-      provider.AddEventListener<UIBoundsTriggerUIUpdateEventListener, UIUpdateEvent>();
-
-      provider.AddEventListener<UIStyleUpdateEventListener, StyleUpdateEvent>();
+      provider.AddSystem<UILayoutSystem>();
+      provider.AddEventListener<UILayoutRequestEventListener, UIUpdateEvent>();
       return provider;
     }
 
@@ -209,6 +208,8 @@ namespace BlueJay.UI
 
       // Add the event listener
       provider.AddEventListener<UITouchDownEventListener, TouchDownEvent>();
+      provider.AddEventListener<UITouchMoveEventListener, TouchMoveEvent>();
+      provider.AddEventListener<UITouchUpEventListener, TouchUpEvent>();
       return provider;
     }
 
@@ -276,12 +277,12 @@ namespace BlueJay.UI
       sb.Append(' ');
 
       if (includeLayout)
-      { // Bounds come from the bounds addon, the style addon's calculated bounds are scratch space cleared after each layout
-        var sa = entity.GetAddon<StyleAddon>();
+      {
+        var grid = entity.TryGetAddon<LayoutAddon>(out var layout) ? layout.GridPosition : Point.Zero;
         var pa = entity.GetAddon<PositionAddon>();
         var ba = entity.GetAddon<BoundsAddon>();
         var line = entity.Contains<TextAddon>() ? $"Text: '{ta.Text}'" : "Container";
-        line += $" | Position: {pa.Position} | Grid Position: {sa.GridPosition} | Bounds: {ba.Bounds}";
+        line += $" | Position: {pa.Position} | Grid Position: {grid} | Bounds: {ba.Bounds}";
         sb.AppendLine(line);
       }
       else

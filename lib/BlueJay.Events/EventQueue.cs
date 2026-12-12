@@ -95,6 +95,24 @@ namespace BlueJay.Events
     }
 
     /// <inheritdoc />
+    public bool DispatchEventNow<T>(T evt, object? target = null)
+    {
+      if (evt == null)
+        return true;
+
+      var type = evt.GetType();
+      if (!_handlers.TryGetValue(type, out var handlers) || handlers.Length == 0)
+        return true;
+
+      var @event = type == typeof(T)
+        ? new Event<T>(evt, target)
+        : _eventFactories.GetOrAdd(type, BuildEventFactory)(evt, target, 0);
+
+      RunHandlers(@event, type);
+      return !@event.IsComplete;
+    }
+
+    /// <inheritdoc />
     public void DispatchEventOnce<T>(T evt)
     {
       if (evt == null)
@@ -254,20 +272,31 @@ namespace BlueJay.Events
         return;
       }
 
-      if (evt is IInternalEvent typedEvt && _handlers.TryGetValue(typedEvt.DataType, out var handlers))
-      {
-        // The array is never changed in place, listeners added or removed while processing make a new one
-        foreach (var handler in handlers)
-        {
-          if (!handler.Removed && handler.EventListener.ShouldProcess(evt))
-          {
-            handler.EventListener.Process(evt);
+      if (evt is IInternalEvent typedEvt)
+        RunHandlers(evt, typedEvt.DataType);
+    }
 
-            // Break out of the look so we do not process any more handlers since stop propagation was called
-            if (evt.IsComplete)
-            {
-              break;
-            }
+    /// <summary>
+    /// Runs every listener for the event's type in weight order, until one stops propagation
+    /// </summary>
+    /// <param name="evt">The event to hand to the listeners</param>
+    /// <param name="type">The data type the listeners are registered under</param>
+    private void RunHandlers(IEvent evt, Type type)
+    {
+      if (!_handlers.TryGetValue(type, out var handlers))
+        return;
+
+      // The array is never changed in place, listeners added or removed while processing make a new one
+      foreach (var handler in handlers)
+      {
+        if (!handler.Removed && handler.EventListener.ShouldProcess(evt))
+        {
+          handler.EventListener.Process(evt);
+
+          // Break out of the look so we do not process any more handlers since stop propagation was called
+          if (evt.IsComplete)
+          {
+            break;
           }
         }
       }

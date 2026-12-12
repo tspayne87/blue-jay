@@ -1,4 +1,4 @@
-using BlueJay.Common.Events.Mouse;
+﻿using BlueJay.Common.Events.Mouse;
 using BlueJay.Events;
 using BlueJay.UI.Events.EventListeners;
 using BlueJay.UI.Factories;
@@ -142,13 +142,30 @@ namespace BlueJay.UI.Test
     }
 
     [Fact]
-    public void ReplacingTextDisposesTheOldTexture()
+    public void UnchangedTextIsNotRedrawn()
     {
       Provider.AddText("Hello", TextStyle());
       Layout();
-      var first = Renderer.TextCalls.Last().Texture;
+      var calls = Renderer.TextCalls.Count;
 
       Layout();
+      Layout(ScreenSize, ScreenSize - 10);
+      Assert.Equal(calls, Renderer.TextCalls.Count);
+    }
+
+    [Fact]
+    public void ChangingTextRedrawsAndDisposesTheOldTexture()
+    {
+      var text = Provider.AddText("Hello", TextStyle());
+      Layout();
+      var first = Renderer.TextCalls.Last().Texture;
+
+      var txt = text.GetAddon<BlueJay.UI.Addons.TextAddon>();
+      txt.Text = "World";
+      text.Update(txt);
+      Layout();
+
+      Assert.Equal("World", Renderer.TextCalls.Last().Text);
       first.Verify(x => x.Dispose(), global::Moq.Times.Once());
     }
   }

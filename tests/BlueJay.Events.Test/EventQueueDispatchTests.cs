@@ -365,6 +365,56 @@ namespace BlueJay.Events.Test
       Assert.DoesNotContain("Update", methods);
       Assert.DoesNotContain("Draw", methods);
     }
+
+    [Fact]
+    public void DispatchEventNowRunsListenersBeforeReturning()
+    {
+      var calls = 0;
+      _queue.AddEventListener<int>(x => { calls++; return true; });
+
+      Assert.True(_queue.DispatchEventNow(1));
+      Assert.Equal(1, calls);
+
+      // Nothing was queued, so the next frame does not run it again
+      Run();
+      Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void DispatchEventNowReportsStoppedPropagation()
+    {
+      var second = 0;
+      _queue.AddEventListener<int>(x => false);
+      _queue.AddEventListener<int>(x => { second++; return true; });
+
+      Assert.False(_queue.DispatchEventNow(1));
+      Assert.Equal(0, second);
+    }
+
+    [Fact]
+    public void DispatchEventNowOnlyReachesListenersForItsTarget()
+    {
+      var target = new object();
+      var targeted = 0;
+      var untargetedOnly = 0;
+      var everything = 0;
+      _queue.AddEventListener<int>(x => { targeted++; return true; }, target);
+      _queue.AddEventListener<int>(x => { untargetedOnly++; return true; }, (object?)null);
+      _queue.AddEventListener<int>(x => { everything++; return true; });
+
+      _queue.DispatchEventNow(1, target);
+      _queue.DispatchEventNow(1);
+
+      Assert.Equal(1, targeted);
+      Assert.Equal(1, untargetedOnly);
+      Assert.Equal(2, everything);
+    }
+
+    [Fact]
+    public void DispatchEventNowWithNoListenersContinues()
+    {
+      Assert.True(_queue.DispatchEventNow("nobody listens"));
+    }
   }
 }
 

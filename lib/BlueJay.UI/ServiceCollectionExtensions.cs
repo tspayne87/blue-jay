@@ -1,4 +1,6 @@
-﻿using BlueJay.UI.Rendering;
+﻿using BlueJay.UI.Events;
+using BlueJay.UI.Layout;
+using BlueJay.UI.Rendering;
 using BlueJay.UI.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -21,6 +23,9 @@ namespace BlueJay.UI
     public static IServiceCollection AddUI(this IServiceCollection serviceCollection)
     {
       serviceCollection.TryAddSingleton<IUITextureRenderer, GraphicsUITextureRenderer>();
+      // Scoped so every view lays out its own UI
+      serviceCollection.TryAddScoped<UILayoutService>();
+      serviceCollection.TryAddScoped<UIPointerRouter>();
       return serviceCollection
         .AddSingleton<UIService>();
     }

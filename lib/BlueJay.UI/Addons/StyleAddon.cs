@@ -53,11 +53,6 @@ namespace BlueJay.UI.Addons
     }
 
     /// <summary>
-    /// The current grid position this item should be in
-    /// </summary>
-    internal Point GridPosition { get; set; }
-
-    /// <summary>
     /// The current style that we should be using
     /// </summary>
     public Style CurrentStyle => Hovering && _hoverStyle != null ? _hoverStyle : Style;
@@ -66,16 +61,6 @@ namespace BlueJay.UI.Addons
     /// If this style needs to change based on hovering status
     /// </summary>
     public bool Hovering { get; set; }
-
-    /// <summary>
-    /// The amount of style updates that have occured
-    /// </summary>
-    internal int StyleUpdates { get; set; }
-
-    /// <summary>
-    /// The current calculated bounds for this frame
-    /// </summary>
-    internal Rectangle CalculatedBounds;
 
     /// <summary>
     /// Constructor to give a default to the style component
@@ -92,13 +77,9 @@ namespace BlueJay.UI.Addons
     public StyleAddon(Style? style, ChildStyle? hoverStyle)
     {
       Hovering = false;
-      CalculatedBounds = Rectangle.Empty;
-      GridPosition = Point.Zero;
       _style = style ?? new Style();
       _hoverStyle = hoverStyle ?? new ChildStyle();
       _hoverStyle.Parent = _style;
-      CalculatedBounds = Rectangle.Empty;
-      StyleUpdates = 0;
     }
 
     /// <summary>
@@ -108,7 +89,7 @@ namespace BlueJay.UI.Addons
     /// <returns>Will return a debug string</returns>
     public override string ToString()
     {
-      return $"StyleUpdates: {StyleUpdates}";
+      return $"Hovering: {Hovering}";
     }
   }
 }

@@ -1,138 +1,106 @@
-﻿using BlueJay.Common.Addons;
-using BlueJay.Common.Events.Mouse;
+﻿using BlueJay.Common.Events.Mouse;
 using BlueJay.Component.System.Interfaces;
 using BlueJay.Events;
 using BlueJay.Events.Interfaces;
 using BlueJay.UI.Addons;
-using Microsoft.Xna.Framework;
+using BlueJay.UI.Layout;
 
 namespace BlueJay.UI.Events.EventListeners
 {
   /// <summary>
-  /// Event listener to watch the mouse movements to interact with the UI entities
+  /// Sends mouse moves to the UI (see <see cref="UIPointerRouter"/>) and tracks which elements the mouse is over: the
+  /// element under the mouse and every one of its ancestors are hovered
   /// </summary>
   internal class UIMouseMoveEventListener : EventListener<MouseMoveEvent>
   {
     /// <summary>
-    /// The event queue that will trigger style update events to rerender the UI entity
+    /// The event queue to dispatch with
     /// </summary>
     private readonly IEventQueue _eventQueue;
 
     /// <summary>
-    /// The current layer of entities that we are working with
+    /// The active UI entities
     /// </summary>
     private readonly IQuery _query;
 
     /// <summary>
-    /// Constructor to build out the mouse move listener to interact with UI entities
+    /// The layout service, used to lay out again when hover styles change
     /// </summary>
-    /// <param name="layers">The layer collection we are working under</param>
-    /// <param name="eventQueue">The current event queue that will be used to update the texture of the bounds if needed</param>
-    public UIMouseMoveEventListener(IEventQueue eventQueue, IQuery query)
+    private readonly UILayoutService _layout;
+
+    /// <summary>
+    /// The router that sends the move to the captured element or the one under the mouse
+    /// </summary>
+    private readonly UIPointerRouter _router;
+
+    /// <summary>
+    /// The elements hovered by the current move, reused between moves
+    /// </summary>
+    private readonly HashSet<IEntity> _hovered = new HashSet<IEntity>();
+
+    /// <summary>
+    /// Constructor to build out the listener
+    /// </summary>
+    /// <param name="eventQueue">The event queue to dispatch with</param>
+    /// <param name="query">The query used to find the UI entities</param>
+    /// <param name="layout">The layout service, used to lay out again when hover styles change</param>
+    /// <param name="router">The router that sends the move to the captured element or the one under the mouse</param>
+    public UIMouseMoveEventListener(IEventQueue eventQueue, IQuery query, UILayoutService layout, UIPointerRouter router)
     {
       _eventQueue = eventQueue;
       _query = query.WhereLayer(UIStatic.LayerName);
+      _layout = layout;
+      _router = router;
     }
 
-    /// <summary>
-    /// Helper method to determine if we should process this event listener
-    /// </summary>
-    /// <param name="evt">The event that is being processed</param>
-    /// <returns>Will return a boolean determining if we should process the event listener</returns>
+    /// <inheritdoc />
     public override bool ShouldProcess(IEvent evt)
     {
       return evt.Target == null;
     }
 
-    /// <summary>
-    /// The event that we should be processing when it is triggered
-    /// </summary>
-    /// <param name="evt">The current event object that was triggered</param>
+    /// <inheritdoc />
     public override void Process(IEvent<MouseMoveEvent> evt)
     {
-      IEntity? hoverEntity = null; // The current hover entity that was found in the system
-      // Iterate over all entities so we can find the hover entity and reset hovering if needed
-      foreach (var entity in _query.Reverse())
+      // The move bubbles from the captured element when there is one, hover always follows the mouse
+      var target = _router.Move(UIPointerRouter.MousePointerId, evt.Data.Position.ToVector2(), evt.Data);
+
+      _hovered.Clear();
+      for (var e = target; e != null; e = e.GetAddon<LineageAddon>().Parent)
+        _hovered.Add(e);
+
+      var changed = false;
+      foreach (var entity in _query)
       {
-        if (entity.Active)
-        {
-          var sa = entity.GetAddon<StyleAddon>();
-          if (hoverEntity == null && Contains(entity, evt.Data.Position))
-          {
-            hoverEntity = entity;
-          }
+        if (!entity.TryGetAddon<StyleAddon>(out var sa) || !sa.Hovering || _hovered.Contains(entity))
+          continue;
 
-          if (hoverEntity == null || (!IsParent(hoverEntity.GetAddon<LineageAddon>(), entity) && entity != hoverEntity))
-          {
-            if (sa.Hovering)
-            {
-              _eventQueue.DispatchEvent(new StyleUpdateEvent(entity, true));
-              _eventQueue.DispatchEvent(new MouseLeaveEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, entity);
-            }
-
-            sa.Hovering = false;
-            entity.Update(sa);
-          }
-        }
+        _eventQueue.DispatchEventNow(new MouseLeaveEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, entity);
+        sa.Hovering = false;
+        entity.Update(sa);
+        changed = true;
       }
 
-      // If we found a hover entity we want to loop through the lineage and update the hovering flag
-      if (hoverEntity != null)
+      if (target != null)
       {
-        _eventQueue.DispatchEvent(evt.Data, hoverEntity);
-
-        var sa = hoverEntity.GetAddon<StyleAddon>();
-        var la = hoverEntity.GetAddon<LineageAddon>();
-        while (hoverEntity != null)
+        for (var e = target; e != null; e = e.GetAddon<LineageAddon>().Parent)
         {
-          _eventQueue.DispatchEvent(new HoverEvent(evt.Data.Position), hoverEntity);
+          _eventQueue.DispatchEventNow(new HoverEvent(evt.Data.Position), e);
+
+          var sa = e.GetAddon<StyleAddon>();
           if (!sa.Hovering)
           {
-            _eventQueue.DispatchEvent(new StyleUpdateEvent(hoverEntity, true));
-            _eventQueue.DispatchEvent(new MouseEnterEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, hoverEntity);
-          }
-
-          sa.Hovering = true;
-          hoverEntity.Update(sa);
-
-          hoverEntity = la.Parent;
-          if (hoverEntity != null)
-          {
-            la = hoverEntity.GetAddon<LineageAddon>();
-            sa = hoverEntity.GetAddon<StyleAddon>();
+            _eventQueue.DispatchEventNow(new MouseEnterEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, e);
+            sa.Hovering = true;
+            e.Update(sa);
+            changed = true;
           }
         }
       }
-    }
 
-    /// <summary>
-    /// Helper method is meant to determine if the position contains inside the bounds of the entity based on the bounds and position
-    /// </summary>
-    /// <param name="entity">The entity we are checking against</param>
-    /// <param name="position">The position we are working with</param>
-    /// <returns>Will return true if the position is in the bounds of the entity</returns>
-    private bool Contains(IEntity entity, Point position)
-    {
-      if (entity.Contains<TextAddon>())
-        return false;
-
-      var ba = entity.GetAddon<BoundsAddon>();
-      var pa = entity.GetAddon<PositionAddon>();
-
-      var bounds = new Rectangle((int)pa.Position.X, (int)pa.Position.Y, ba.Bounds.Width, ba.Bounds.Height);
-      return bounds.Contains(position);
-    }
-
-    /// <summary>
-    /// Helper method is meant to determine if this entity is a parent of this entity
-    /// </summary>
-    /// <param name="la">The lineage addon that we are looking at</param>
-    /// <param name="entity">The current entity we are processing</param>
-    /// <returns>Will return true if this is a parent of the current entity</returns>
-    private bool IsParent(LineageAddon la, IEntity entity)
-    {
-      if (la.Parent == null || entity == null) return false;
-      return entity == la.Parent || IsParent(la.Parent.GetAddon<LineageAddon>(), entity);
+      // Hover styles can change sizes, colors and backgrounds, so lay out again (layout only redraws what changed)
+      if (changed)
+        _layout.RequestLayout();
     }
   }
 }

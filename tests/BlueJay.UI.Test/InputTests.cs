@@ -14,9 +14,10 @@ namespace BlueJay.UI.Test
   public class InputTests : UITestBase
   {
     [Fact]
-    public void TouchingTheSameElementTwiceFocusesItOnce()
+    public void TappingTheSameElementTwiceFocusesItOnce()
     {
       Provider.AddEventListener<UITouchDownEventListener, TouchDownEvent>();
+      Provider.AddEventListener<UITouchUpEventListener, TouchUpEvent>();
       var root = Provider.AddContainer(TextStyle());
       Provider.AddText("Hi", parent: root);
       Layout();
@@ -26,10 +27,14 @@ namespace BlueJay.UI.Test
       Provider.AddEventListener<FocusEvent>(x => { focus++; return true; }, root);
       Provider.AddEventListener<BlurEvent>(x => { blur++; return true; }, root);
 
-      Events.DispatchEvent(new TouchDownEvent() { Position = new Vector2(5, 5) });
-      Tick(2);
-      Events.DispatchEvent(new TouchDownEvent() { Position = new Vector2(5, 5) });
-      Tick(2);
+      // A tap is a touch down then up, focus follows the release like a mouse click
+      for (var i = 0; i < 2; ++i)
+      {
+        Events.DispatchEvent(new TouchDownEvent() { Position = new Vector2(5, 5) });
+        Tick(2);
+        Events.DispatchEvent(new TouchUpEvent() { Position = new Vector2(5, 5) });
+        Tick(2);
+      }
 
       // The text is never the target, so the container gets focus once and is never blurred
       Assert.Equal(1, focus);

@@ -447,6 +447,9 @@ namespace BlueJay.UI.Component.Nodes
                       break;
                   }
                   element.Entity.Update(sa);
+
+                  // Any style can change size or look, layout coalesces requests so this runs at most once a frame
+                  TriggerUIUpdate();
                 }));
             }
           }

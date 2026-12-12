@@ -70,14 +70,14 @@ namespace BlueJay.UI.Component.Interactivity.Dropdown
     /// Selects an item when one of the items are selected
     /// </summary>
     /// <param name="item">The current item that needs to be selected</param>
-    /// <returns>Returns true to keep propegating</returns>
+    /// <returns>Returns false so the click does not bubble on to the dropdown and open the menu again</returns>
     [Provide]
     public bool OnSelect(int? item, Text text)
     {
       Model.Value = item;
       Text.Value = text;
       ShowMenu.Value = false;
-      return true;
+      return false;
     }
   }
 }

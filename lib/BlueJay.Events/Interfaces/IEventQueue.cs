@@ -17,6 +17,19 @@ namespace BlueJay.Events.Interfaces
     void DispatchEvent<T>(T evt, object? target = null);
 
     /// <summary>
+    /// Processes an event right away instead of deferring it to the next frame, every listener for it runs before this returns
+    /// </summary>
+    /// <remarks>
+    /// Meant for code that needs to know what the listeners did, such as UI events bubbling from an element to its parents.
+    /// Listeners can call this too: the listener lists are snapshots, so adding or removing listeners while it runs is safe.
+    /// </remarks>
+    /// <typeparam name="T">The type of event we are working with</typeparam>
+    /// <param name="evt">The event that is being triggered</param>
+    /// <param name="target">The target this event is being triggered on</param>
+    /// <returns>Will return false if a listener stopped propagation, true otherwise (including when nothing listened)</returns>
+    bool DispatchEventNow<T>(T evt, object? target = null);
+
+    /// <summary>
     /// Helper method is meant to dispatch events, this will defer them to the next frame for the event queue and will not be processed
     /// in the same frame it is triggered.  However it will only keep one instance of the dispatched event
     /// </summary>
