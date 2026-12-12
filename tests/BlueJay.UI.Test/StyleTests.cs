@@ -21,6 +21,19 @@ namespace BlueJay.UI.Test
     }
 
     [Fact]
+    public void ElementsWithoutAHoverStyleShowTheirBaseStyleWhileHovered()
+    {
+      var style = new Style();
+      var addon = new StyleAddon(style) { Hovering = true };
+
+      Assert.Null(addon.HoverStyle);
+      Assert.Same(style, addon.CurrentStyle);
+
+      addon.Style = new Style(); // Replacing the base style works without a hover style
+      Assert.Same(addon.Style, addon.CurrentStyle);
+    }
+
+    [Fact]
     public void ReplacingTheBaseStyleRepointsTheLinkFurtherUpTheChain()
     {
       var original = new Style();

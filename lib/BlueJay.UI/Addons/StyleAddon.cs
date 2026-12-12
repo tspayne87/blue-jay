@@ -39,7 +39,7 @@ namespace BlueJay.UI.Addons
     }
 
     /// <summary>
-    /// The style that should be used for hovering
+    /// The style that should be used for hovering, null when the element looks the same while hovered
     /// </summary>
     public ChildStyle? HoverStyle
     {
@@ -78,8 +78,10 @@ namespace BlueJay.UI.Addons
     {
       Hovering = false;
       _style = style ?? new Style();
-      _hoverStyle = hoverStyle ?? new ChildStyle();
-      _hoverStyle.Parent = _style;
+      // Most elements have no hover style, so none is made for them: hovering them shows the base style
+      _hoverStyle = hoverStyle;
+      if (_hoverStyle != null)
+        _hoverStyle.Parent = _style;
     }
 
     /// <summary>

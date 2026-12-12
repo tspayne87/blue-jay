@@ -1,6 +1,7 @@
 ﻿using BlueJay.UI.Component.Test.Components;
 using System;
 using BlueJay.Moq;
+using BlueJay.UI.Addons;
 
 namespace BlueJay.UI.Component.Test
 {
@@ -64,6 +65,23 @@ namespace BlueJay.UI.Component.Test
       Assert.Equal(60, backgroundColor.Value.G);
       Assert.Equal(60, backgroundColor.Value.B);
       Assert.Equal(60, backgroundColor.Value.A);
+    }
+
+    [Fact]
+    public void HoverStylesAreOnlyMadeForElementsThatUseThem()
+    {
+      var node = _game.Provider.ParseJayTML("<Container Style=\"Height: 10; Height::Hover: 30\"><Container Style=\"Height: 5\" /></Container>", typeof(BaseComponent));
+      node.GenerateUI();
+
+      var root = _game.Provider.GetFirstUIRootEntity();
+      Assert.NotNull(root);
+
+      var hover = root.GetAddon<StyleAddon>().HoverStyle;
+      Assert.NotNull(hover);
+      Assert.Equal(30, hover.Height);
+
+      var child = root.GetAddon<LineageAddon>().Children[0];
+      Assert.Null(child.GetAddon<StyleAddon>().HoverStyle);
     }
 
     public T AssetAndReturnStyle<T>(string template, Func<Style, T> func)

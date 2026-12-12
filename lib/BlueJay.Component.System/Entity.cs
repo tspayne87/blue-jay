@@ -93,8 +93,29 @@ namespace BlueJay.Component.System
     /// <inheritdoc />
     public long Id { get; set; }
 
+    /// <summary>
+    /// If the entity is active
+    /// </summary>
+    private bool _active;
+
     /// <inheritdoc />
-    public bool Active { get; set; }
+    /// <remarks>
+    /// Changing it raises an <see cref="ActiveChangeEvent"/> right away when something listens for it, so listeners
+    /// can react before the next system runs
+    /// </remarks>
+    public bool Active
+    {
+      get => _active;
+      set
+      {
+        if (_active == value)
+          return;
+
+        _active = value;
+        if (_eventQueue.HasListeners<ActiveChangeEvent>())
+          _eventQueue.DispatchEventNow(new ActiveChangeEvent(value), this);
+      }
+    }
 
     /// <inheritdoc />
     public string Layer { get; internal set; }
@@ -114,7 +135,7 @@ namespace BlueJay.Component.System
       _addons = [];
       _addonKeys = [];
       _slotByType = [];
-      Active = true;
+      _active = true;
       Layer = string.Empty;
     }
 

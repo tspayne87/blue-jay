@@ -405,5 +405,32 @@ namespace BlueJay.Component.System.Test
       Assert.Equal(Color.Blue, entity.GetAddon<ColorAddon>().Color);
       Assert.True(entity.TryGetAddon<SpriteSheetAddon>(out _));
     }
+
+    [Fact]
+    public void ChangingActiveRaisesAnEventRightAwayWhenListenedFor()
+    {
+      var events = new Mock<IEventQueue>();
+      events.Setup(x => x.HasListeners<ActiveChangeEvent>()).Returns(true);
+      var entity = new Entity(events.Object);
+
+      entity.Active = true; // Already active, nothing changes
+      events.Verify(x => x.DispatchEventNow(It.IsAny<ActiveChangeEvent>(), It.IsAny<object?>()), Times.Never);
+
+      entity.Active = false;
+      events.Verify(x => x.DispatchEventNow(It.Is<ActiveChangeEvent>(e => !e.Active), entity), Times.Once);
+      Assert.False(entity.Active);
+    }
+
+    [Fact]
+    public void ChangingActiveRaisesNothingWithoutListeners()
+    {
+      var events = new Mock<IEventQueue>();
+      var entity = new Entity(events.Object);
+
+      entity.Active = false;
+
+      events.Verify(x => x.DispatchEventNow(It.IsAny<ActiveChangeEvent>(), It.IsAny<object?>()), Times.Never);
+      Assert.False(entity.Active);
+    }
   }
 }

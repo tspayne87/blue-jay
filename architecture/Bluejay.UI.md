@@ -18,7 +18,7 @@ Elements can be added into each other and need to know about their children as w
 A `Style` holds sizes, padding, grid settings, offsets, alignment, colors and fonts. Values come from three places:
 - **Text properties** (font, texture font, text color, text align) are inherited down the element tree.
 - **`Style.Parent`** lets a style fall back to another style.
-- **The hover style** (`ChildStyle`) is used while the pointer is over the element, and falls back to the base style for anything it does not set.
+- **The hover style** (`ChildStyle`) is used while the pointer is over the element, and falls back to the base style for anything it does not set. It is optional: elements without one keep `StyleAddon.HoverStyle` null and look the same while hovered.
 
 Elements are placed on a grid. `GridColumns` and `ColumnGap` belong to the parent, and `ColumnSpan` and `ColumnOffset` to the child. `ColumnOffset` skips cells, and the skipped cells flow on to the next row, so an offset that reaches the end of a row works as a line break.
 
@@ -28,8 +28,10 @@ Layout is done by one service per view, `UILayoutService`.
 **When it runs.** A `UIUpdateEvent` only asks for a layout. The layout then runs at most once per frame, from `UILayoutSystem`, when one of these happened:
 - a layout was asked for;
 - an element was added, removed, shown or hidden;
-- the pointer started or stopped hovering an element;
+- the pointer started or stopped hovering an element that has a hover style;
 - a reactive style binding in UI.Component changed.
+
+Nothing is checked each frame: added, removed, shown and hidden elements are reported by the core's `LayerChangeEvent` and `ActiveChangeEvent`, so a UI that does not change costs nothing. The first frame always lays out. An element removed in any way (`RemoveUIEntity` or the core's `RemoveEntity`) stops being drawn and hit tested right away.
 
 **How it runs.** It flattens the active element trees into tree order. Then it runs ordered steps over that list:
 1. grid cells;
@@ -40,6 +42,8 @@ Layout is done by one service per view, `UILayoutService`.
 6. stretch;
 7. percentage heights again, now that every parent has its final height;
 8. positions.
+
+Every step is linear in the number of elements. Work siblings share, such as the stretch share and the top of each row, is worked out once per parent, so a parent with thousands of children stays cheap.
 
 It writes `BoundsAddon` (relative to the parent's content area) and `PositionAddon` (screen position), and keeps the draw order.
 
@@ -62,6 +66,7 @@ Mouse and touch go through one `UIPointerRouter`, so they behave the same.
 - **Bubbling.** Mouse and touch down, move and up, and `SelectEvent`, go to the target element and then to each of its parents. A listener stops the bubble by stopping propagation; an `@Event` handler in UI.Component does this by returning false.
   - `FocusEvent`, `BlurEvent`, `MouseEnterEvent` and `MouseLeaveEvent` do not bubble.
   - `HoverEvent` is sent to the hovered element and to each of its parents.
+  - Hover is tracked as a chain: the element under the pointer and its parents. A move compares the new chain with the last one, so it costs the depth of the tree, not the number of elements. `MouseLeaveEvent` goes innermost first; a hidden element gets it on the next move, a removed one does not get it at all.
 - **Pointer capture.** Pressing an element captures the pointer (`UIService.PointerCapture`). Until the pointer is released, its moves and release go to that element, wherever the pointer is, so drags keep working. Capture ends on release, or when the element is removed or hidden. `CapturePointer` and `ReleasePointerCapture` hand it over or drop it.
 - **Clicks and focus.** A `SelectEvent` fires on release when the pointer is released on the pressed element or inside it. Focus moves to the clicked element. Any other press and release blurs the focused element.
 - **Touch** on the UI is not passed on to the game underneath it.

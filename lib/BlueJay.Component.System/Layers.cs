@@ -1,4 +1,6 @@
-﻿using BlueJay.Component.System.Interfaces;
+﻿using BlueJay.Component.System.Events;
+using BlueJay.Component.System.Interfaces;
+using BlueJay.Events.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections;
 
@@ -35,6 +37,11 @@ namespace BlueJay.Component.System
     /// <inheritdoc />
     public int Version { get; private set; }
 
+    /// <summary>
+    /// The event queue of this scope, used to tell listeners when an entity changes layer
+    /// </summary>
+    private readonly IEventQueue _events;
+
     /// <inheritdoc />
     public Layer[] Ordered => _ordered;
 
@@ -45,9 +52,11 @@ namespace BlueJay.Component.System
     /// Constructor meant to inject various services into this collection
     /// </summary>
     /// <param name="provider">The service provider we need to create layers</param>
-    public Layers(IServiceProvider provider)
+    /// <param name="events">The event queue of this scope</param>
+    public Layers(IServiceProvider provider, IEventQueue events)
     {
       _provider = provider;
+      _events = events;
       _lookup = new Dictionary<string, Layer>();
       _membership = new Dictionary<IEntity, Layer>(ReferenceEqualityComparer.Instance);
       _ordered = [];
@@ -59,17 +68,20 @@ namespace BlueJay.Component.System
       if (!_lookup.TryGetValue(layer, out var item))
         item = Add(ActivatorUtilities.CreateInstance<Layer>(_provider, [layer, weight]));
 
+      string? previous = null;
       if (_membership.TryGetValue(entity, out var current))
       {
         if (ReferenceEquals(current, item))
           return; // Already in this layer, do not add it twice
         current.TryRemove(entity);
+        previous = current.Id;
       }
 
       item.Add(entity);
       _membership[entity] = item;
       if (entity is Entity concrete)
         concrete.Layer = layer;
+      Changed(entity, previous, item.Id);
     }
 
     /// <inheritdoc />
@@ -85,6 +97,7 @@ namespace BlueJay.Component.System
       if (!_membership.Remove(entity, out var layer))
         return false;
       layer.TryRemove(entity);
+      Changed(entity, layer.Id, null);
       return true;
     }
 
@@ -93,7 +106,7 @@ namespace BlueJay.Component.System
     {
       _membership.Clear();
       for (var i = 0; i < _ordered.Length; i++)
-        _ordered[i].Clear();
+        Clear(_ordered[i]);
     }
 
     /// <inheritdoc />
@@ -104,7 +117,7 @@ namespace BlueJay.Component.System
 
       foreach (var entity in item)
         _membership.Remove(entity);
-      item.Clear();
+      Clear(item);
     }
 
     /// <inheritdoc />
@@ -115,6 +128,35 @@ namespace BlueJay.Component.System
 
     /// <inheritdoc />
     IEnumerator IEnumerable.GetEnumerator() => _ordered.GetEnumerator();
+
+    /// <summary>
+    /// Empties a layer, telling listeners about each entity that left it
+    /// </summary>
+    /// <param name="layer">The layer to empty</param>
+    private void Clear(Layer layer)
+    {
+      if (_events.HasListeners<LayerChangeEvent>() && layer.Count > 0)
+      {
+        var removed = layer.ToArray();
+        layer.Clear();
+        foreach (var entity in removed)
+          _events.DispatchEventNow(new LayerChangeEvent(layer.Id, null), entity);
+        return;
+      }
+      layer.Clear();
+    }
+
+    /// <summary>
+    /// Tells listeners that an entity changed layer
+    /// </summary>
+    /// <param name="entity">The entity that changed layer</param>
+    /// <param name="previous">The layer it was in, null when it was not in one</param>
+    /// <param name="current">The layer it is in now, null when it was removed</param>
+    private void Changed(IEntity entity, string? previous, string? current)
+    {
+      if (_events.HasListeners<LayerChangeEvent>())
+        _events.DispatchEventNow(new LayerChangeEvent(previous, current), entity);
+    }
 
     /// <summary>
     /// Method to add a layer to the collection

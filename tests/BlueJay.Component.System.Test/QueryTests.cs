@@ -20,8 +20,8 @@ namespace BlueJay.Component.System.Test
       serviceMock.Setup(x => x.GetService(typeof(IServiceProvider)))
         .Returns(serviceMock.Object);
 
-      _layers = new Layers(serviceMock.Object);
       _events = new Mock<IEventQueue>().Object;
+      _layers = new Layers(serviceMock.Object, _events);
     }
 
     private Entity AddEntity(string layer, int layerWeight, long id, bool position = true, bool velocity = false, bool active = true)

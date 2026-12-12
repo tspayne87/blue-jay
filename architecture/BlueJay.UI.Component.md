@@ -7,5 +7,7 @@ JayTML is a very basic idea of an xlm parser that will create all the elements f
 ## Reactivity
 This project exposes various reactive properties to listen on when the values changes so that the UI can change when it does.
 
+Every subscription the UI makes belongs to an element and is disposed with it. An `if` or `for` watches its values for the element it generates into, so when an outer `if` hides or an outer `for` rebuilds, the inner ones stop watching too. Disposed elements also leave their parent's children.
+
 ## Common Components
 This project also addes in basic common components that can be included into projects.

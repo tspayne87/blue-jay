@@ -15,7 +15,8 @@ namespace BlueJay.UI.Layout
   /// Layout is requested (by a UIUpdateEvent, a hover change, or an element being added, removed, shown or hidden) and runs at
   /// most once per frame from <see cref="Systems.UILayoutSystem"/>. Each run flattens the active element trees into a list in
   /// tree order (parents before children) and then runs ordered steps over that list: grid cells, widths, style heights, text,
-  /// content heights (children before parents), stretch, percentage heights again, then positions. Textures are only redrawn
+  /// content heights (children before parents), stretch, percentage heights again, then positions. Every step is linear in
+  /// the number of elements: work shared by siblings (stretch, row tops) is done once per parent. Textures are only redrawn
   /// when what they show actually changed.
   /// </remarks>
   internal class UILayoutService
@@ -38,6 +39,7 @@ namespace BlueJay.UI.Layout
       public int CellWidth;
       public int FieldWidth;
       public Point Offset;
+      public int RowTop;
       public Vector2 ScreenPosition;
       public string FittedText = string.Empty;
       public Vector2 TextSize;
@@ -53,7 +55,7 @@ namespace BlueJay.UI.Layout
     }
 
     /// <summary>
-    /// Every entity on the UI layer, including inactive ones so showing and hiding elements can be noticed
+    /// Every entity on the UI layer, including inactive ones (hidden roots are skipped while building the layout)
     /// </summary>
     private readonly IQuery _all;
 
@@ -88,14 +90,10 @@ namespace BlueJay.UI.Layout
     private Size? _size;
 
     /// <summary>
-    /// If a layout has been requested and not run yet
+    /// If a layout has been requested and not run yet. The first update always lays out, so elements added before the
+    /// change listeners were registered are not missed
     /// </summary>
-    private bool _requested;
-
-    /// <summary>
-    /// The number of UI entities the last time changes were checked
-    /// </summary>
-    private int _knownCount = -1;
+    private bool _requested = true;
 
     /// <summary>
     /// The active elements in draw order, back to front: tree order, then stably sorted by z-index
@@ -173,24 +171,13 @@ namespace BlueJay.UI.Layout
     }
 
     /// <summary>
-    /// Runs the layout if one was requested, or if elements were added, removed, shown or hidden since the last check
+    /// Runs the layout if one was requested. Adding, removing, showing and hiding UI entities request one through
+    /// <see cref="Events.EventListeners.UILayerChangeEventListener"/> and
+
+    /// <see cref="Events.EventListeners.UIActiveChangeEventListener"/>, so an unchanged UI costs nothing here
     /// </summary>
     public void Update()
     {
-      var count = 0;
-      foreach (var entity in _all)
-      {
-        count++;
-        if (entity.TryGetAddon<LayoutAddon>(out var la) && la.WasActive != entity.Active)
-          _requested = true;
-      }
-
-      if (count != _knownCount)
-      {
-        _knownCount = count;
-        _requested = true;
-      }
-
       if (_requested)
       {
         _requested = false;
@@ -223,19 +210,23 @@ namespace BlueJay.UI.Layout
         MeasureContentHeight(nodes[i]);
 
       foreach (var node in nodes)
-        ApplyStretch(node);
+        if (node.Children.Count > 0)
+          ApplyStretch(node);
 
       // Percentage heights run again now that every parent has its final height
       foreach (var node in nodes)
         ApplyStyleHeight(node, size);
 
       foreach (var node in nodes)
+      {
+        if (node.Children.Count > 0)
+          PlaceRows(node);
         Arrange(node, size);
+      }
 
       foreach (var node in nodes)
         Commit(node);
 
-      RecordActiveState();
       BuildDrawOrder(nodes);
     }
 
@@ -411,41 +402,69 @@ namespace BlueJay.UI.Layout
     }
 
     /// <summary>
-    /// Splits the height the other rows leave in the parent between the stretched children
+    /// Splits the height the other rows leave in a parent between its stretched children, walking the children once
     /// </summary>
-    private static void ApplyStretch(Node node)
+    private static void ApplyStretch(Node parent)
     {
-      if (node.Style.HeightTemplate != HeightTemplate.Stretch || node.Parent == null || node.IsAbsolute)
-        return;
-
-      var parent = node.Parent;
       var stretched = 0;
       var height = 0;
       var rowHeight = 0;
       var row = 0;
-      foreach (var sibling in parent.Children)
+      foreach (var child in parent.Children)
       {
-        if (sibling.IsAbsolute)
+        if (child.IsAbsolute)
           continue;
 
-        if (sibling.Style.HeightTemplate == HeightTemplate.Stretch)
+        if (child.Style.HeightTemplate == HeightTemplate.Stretch)
         {
           stretched++;
           continue;
         }
 
-        if (sibling.Grid.Y != row)
+        if (child.Grid.Y != row)
         {
           height += rowHeight;
           rowHeight = 0;
-          row = sibling.Grid.Y;
+          row = child.Grid.Y;
         }
-        rowHeight = Math.Max(rowHeight, sibling.Height);
+        rowHeight = Math.Max(rowHeight, child.Height);
       }
       height += rowHeight;
 
+      if (stretched == 0)
+        return;
+
       var parentHeight = parent.Height - parent.Padding.TopBottom;
-      node.Height = Math.Max((parentHeight - height - (row * parent.Style.ColumnGap.Y)) / stretched, 0);
+      var share = Math.Max((parentHeight - height - (row * parent.Style.ColumnGap.Y)) / stretched, 0);
+      foreach (var child in parent.Children)
+        if (!child.IsAbsolute && child.Style.HeightTemplate == HeightTemplate.Stretch)
+          child.Height = share;
+    }
+
+    /// <summary>
+    /// Works out the top of each child's row in one walk over the children: every row above adds its tallest element
+    /// and the row gap
+    /// </summary>
+    private static void PlaceRows(Node parent)
+    {
+      var gap = parent.Style.ColumnGap.Y;
+      var y = 0;
+      var row = 0;
+      var rowHeight = 0;
+      foreach (var child in parent.Children)
+      {
+        if (child.IsAbsolute)
+          continue;
+
+        if (child.Grid.Y != row)
+        {
+          y += rowHeight + gap;
+          rowHeight = 0;
+          row = child.Grid.Y;
+        }
+        child.RowTop = y;
+        rowHeight = Math.Max(rowHeight, child.Height);
+      }
     }
 
     /// <summary>
@@ -462,24 +481,7 @@ namespace BlueJay.UI.Layout
       if (!node.IsAbsolute && node.Parent != null)
       {
         if (node.Style.TopOffset == null)
-        { // Every row above this one adds its tallest element and the row gap
-          var row = 0;
-          var rowHeight = 0;
-          foreach (var sibling in node.Parent.Children)
-          {
-            if (sibling.IsAbsolute)
-              continue;
-            if (sibling.Grid.Y != row)
-            {
-              y += rowHeight + gap.Y;
-              rowHeight = 0;
-              row = sibling.Grid.Y;
-            }
-            if (sibling == node)
-              break;
-            rowHeight = Math.Max(rowHeight, sibling.Height);
-          }
-        }
+          y = node.RowTop; // Worked out for every child of the parent by PlaceRows
 
         if (node.Style.LeftOffset == null)
           x = (node.CellWidth * node.Grid.X) + (node.Grid.X * gap.X);
@@ -516,7 +518,6 @@ namespace BlueJay.UI.Layout
 
       var la = entity.TryGetAddon<LayoutAddon>(out var existing) ? existing : new LayoutAddon();
       la.GridPosition = node.Grid;
-      la.WasActive = true;
       UpdateBackground(node, ref la);
       if (entity.Contains<LayoutAddon>()) entity.Update(la);
       else entity.Add(la);
@@ -553,24 +554,6 @@ namespace BlueJay.UI.Layout
     private void UpdateText(Node node)
       => UITextRenderer.Update(_renderer, node.Entity, node.FittedText, node.TextSize, node.HasFont, node.Font, node.Padding,
         node.InheritedTextColor ?? Color.Black, node.InheritedTextAlign ?? TextAlign.Center, node.Width, node.Height);
-
-    /// <summary>
-    /// Records which entities are active so the next update can notice elements being shown or hidden
-    /// </summary>
-    private void RecordActiveState()
-    {
-      var count = 0;
-      foreach (var entity in _all)
-      {
-        count++;
-        if (entity.TryGetAddon<LayoutAddon>(out var la) && la.WasActive != entity.Active)
-        {
-          la.WasActive = entity.Active;
-          entity.Update(la);
-        }
-      }
-      _knownCount = count;
-    }
 
     /// <summary>
     /// Builds the draw order: tree order, stably sorted by z-index so later elements draw on top of earlier ones

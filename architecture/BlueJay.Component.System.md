@@ -14,9 +14,12 @@ Entities are a collection of addons that exist in the system, this is the bridge
 - `GetAddon<T>` returns `default` when the addon is missing. Debug builds write a warning once per addon type per entity; use `TryGetAddon<T>` when the addon may be missing.
 - Finding an addon is a direct index lookup, reading and updating addons does not allocate.
 - `AddAddonEvent`, `UpdateAddonEvent` and `RemoveAddonEvent` are only created when something listens for them.
+- Changing `Active` sends an `ActiveChangeEvent`, targeted at the entity, but only when something listens for it. It is sent right away (`DispatchEventNow`), so listeners react before the next system runs.
 
 # Layers
 Every entity lives in exactly one layer, layers are drawn and updated in weight order. The layer is set when the entity is added and can only change through `provider.MoveEntity(entity, layer)`, so the layer collection always knows where an entity is. `RemoveEntity` and `ClearEntities` dispose the entities they remove.
+
+Adding an entity to a layer, moving it and removing it (one at a time or by clearing) send a `LayerChangeEvent` with the previous and current layer (null when there is none). Like `ActiveChangeEvent` it is targeted at the entity, sent right away, and only made when something listens for it. Systems that keep their own view of a layer use these two events instead of walking the layer every frame; the UI layout does this.
 
 # Queries
 Queries (`IQuery`, `IQuery<T1, ...>`) are injected into systems and walk every layer for entities that have all the requested addons. Walking a query does not allocate. Entities can be added or removed while a query is being walked: removed entities leave an empty slot that is skipped and cleaned up once nothing is walking the layer, so no entity is skipped.

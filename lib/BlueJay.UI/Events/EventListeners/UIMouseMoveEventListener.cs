@@ -19,11 +19,6 @@ namespace BlueJay.UI.Events.EventListeners
     private readonly IEventQueue _eventQueue;
 
     /// <summary>
-    /// The active UI entities
-    /// </summary>
-    private readonly IQuery _query;
-
-    /// <summary>
     /// The layout service, used to lay out again when hover styles change
     /// </summary>
     private readonly UILayoutService _layout;
@@ -39,16 +34,25 @@ namespace BlueJay.UI.Events.EventListeners
     private readonly HashSet<IEntity> _hovered = new HashSet<IEntity>();
 
     /// <summary>
+    /// The elements hovered after the last move: the element that was under the mouse and its ancestors. Only these can
+    /// need a mouse leave, so a move costs the depth of the tree instead of the number of UI entities
+    /// </summary>
+    private List<IEntity> _chain = new List<IEntity>();
+
+    /// <summary>
+    /// The chain being built by the current move, swapped with <see cref="_chain"/> when the move is done
+    /// </summary>
+    private List<IEntity> _nextChain = new List<IEntity>();
+
+    /// <summary>
     /// Constructor to build out the listener
     /// </summary>
     /// <param name="eventQueue">The event queue to dispatch with</param>
-    /// <param name="query">The query used to find the UI entities</param>
     /// <param name="layout">The layout service, used to lay out again when hover styles change</param>
     /// <param name="router">The router that sends the move to the captured element or the one under the mouse</param>
-    public UIMouseMoveEventListener(IEventQueue eventQueue, IQuery query, UILayoutService layout, UIPointerRouter router)
+    public UIMouseMoveEventListener(IEventQueue eventQueue, UILayoutService layout, UIPointerRouter router)
     {
       _eventQueue = eventQueue;
-      _query = query.WhereLayer(UIStatic.LayerName);
       _layout = layout;
       _router = router;
     }
@@ -66,39 +70,43 @@ namespace BlueJay.UI.Events.EventListeners
       var target = _router.Move(UIPointerRouter.MousePointerId, evt.Data.Position.ToVector2(), evt.Data);
 
       _hovered.Clear();
+      _nextChain.Clear();
       for (var e = target; e != null; e = e.GetAddon<LineageAddon>().Parent)
-        _hovered.Add(e);
-
-      var changed = false;
-      foreach (var entity in _query)
       {
-        if (!entity.TryGetAddon<StyleAddon>(out var sa) || !sa.Hovering || _hovered.Contains(entity))
+        _hovered.Add(e);
+        _nextChain.Add(e);
+      }
+
+      // Elements the mouse left, innermost first. Elements hidden or removed since the last move are let go of too
+      var changed = false;
+      foreach (var entity in _chain)
+      {
+        if (_hovered.Contains(entity) || !entity.TryGetAddon<StyleAddon>(out var sa) || !sa.Hovering)
           continue;
 
         _eventQueue.DispatchEventNow(new MouseLeaveEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, entity);
         sa.Hovering = false;
         entity.Update(sa);
-        changed = true;
+        changed |= sa.HoverStyle != null;
       }
 
-      if (target != null)
+      foreach (var e in _nextChain)
       {
-        for (var e = target; e != null; e = e.GetAddon<LineageAddon>().Parent)
-        {
-          _eventQueue.DispatchEventNow(new HoverEvent(evt.Data.Position), e);
+        _eventQueue.DispatchEventNow(new HoverEvent(evt.Data.Position), e);
 
-          var sa = e.GetAddon<StyleAddon>();
-          if (!sa.Hovering)
-          {
-            _eventQueue.DispatchEventNow(new MouseEnterEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, e);
-            sa.Hovering = true;
-            e.Update(sa);
-            changed = true;
-          }
+        var sa = e.GetAddon<StyleAddon>();
+        if (!sa.Hovering)
+        {
+          _eventQueue.DispatchEventNow(new MouseEnterEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, e);
+          sa.Hovering = true;
+          e.Update(sa);
+          changed |= sa.HoverStyle != null;
         }
       }
+      (_chain, _nextChain) = (_nextChain, _chain);
 
-      // Hover styles can change sizes, colors and backgrounds, so lay out again (layout only redraws what changed)
+      // Hover styles can change sizes, colors and backgrounds, so lay out again (layout only redraws what changed).
+      // Elements without a hover style look the same either way, so hovering them alone needs no layout
       if (changed)
         _layout.RequestLayout();
     }

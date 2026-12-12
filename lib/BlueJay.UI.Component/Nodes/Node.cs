@@ -7,6 +7,7 @@ using BlueJay.Events.Interfaces;
 using BlueJay.UI.Addons;
 using BlueJay.UI.Component.Elements.Attributes;
 using BlueJay.UI.Component.Events;
+using BlueJay.UI.Component.Reactivity;
 using BlueJay.UI.Events;
 using BlueJay.Utils;
 using Microsoft.Extensions.DependencyInjection;
@@ -156,6 +157,9 @@ namespace BlueJay.UI.Component.Nodes
         if (parent?.ScopeKey == null)
           throw new ArgumentNullException("Component");
 
+        // The elements this if shows for this parent, a node can be generated for many parents (one per loop item)
+        List<UIEntity>? shown = null;
+
         /// Helper callback to process the if attribute based on if it has a reactive element or not
         var process = () =>
         {
@@ -165,24 +169,25 @@ namespace BlueJay.UI.Component.Nodes
           {
             if (boolValue)
             {
-              if (UIEntities == null)
+              if (shown == null)
               {
-                UIEntities = BuildAndAddEntity(style, parent, scope);
+                shown = BuildAndAddEntity(style, parent, scope);
                 hasUpdate = true;
               }
             }
             else
             {
-              if (UIEntities != null)
+              if (shown != null)
               {
-                foreach (var item in UIEntities)
+                foreach (var item in shown)
                   if (item != null)
                     RemoveElement(item);
                 hasUpdate = true;
-                UIEntities = null;
+                shown = null;
               }
             }
 
+            UIEntities = shown;
             if (hasUpdate)
             {
               parent?.OrderChildren();
@@ -191,17 +196,7 @@ namespace BlueJay.UI.Component.Nodes
           }
         };
 
-        var reactiveProps = ifAttribute.GetReactiveProperties(Scope, parent, null, scope);
-
-        foreach (var reactiveProp in reactiveProps)
-        {
-          if (reactiveProp == null)
-            continue;
-          reactiveProp.Subscribe(x => process());
-        }
-
-        if (reactiveProps.Count == 0)
-          process();
+        WatchAndProcess(ifAttribute.GetReactiveProperties(Scope, parent, null, scope), parent, process);
         return;
       }
 
@@ -210,14 +205,16 @@ namespace BlueJay.UI.Component.Nodes
         if (parent?.ScopeKey == null)
           throw new ArgumentNullException("Component");
 
+        // The elements this loop shows for this parent, a node can be generated for many parents (one per loop item)
+        var shown = new List<UIEntity>();
+
         var process = () =>
         {
-          if (UIEntities != null)
-            foreach (var item in UIEntities)
-              if (item != null)
-                RemoveElement(item);
+          foreach (var item in shown)
+            if (item != null)
+              RemoveElement(item);
 
-          UIEntities = new List<UIEntity>();
+          shown = new List<UIEntity>();
           var list = forAttribute.GetValue(Scope, parent, null, scope) as IEnumerable;
           if (list == null)
             throw new ArgumentNullException("Could not create for loop since value is not an IEnumerable");
@@ -227,29 +224,44 @@ namespace BlueJay.UI.Component.Nodes
             var newScope = new Dictionary<string, object>(scope ?? new Dictionary<string, object>());
             newScope[forAttribute.ScopeName] = item;
             var entities = BuildAndAddEntity(style, parent, newScope);
-            UIEntities.AddRange(entities);
+            shown.AddRange(entities);
           }
 
+          UIEntities = shown;
           parent?.OrderChildren();
           TriggerUIUpdate();
         };
 
-        var reactiveProps = forAttribute.GetReactiveProperties(Scope, parent, null, scope);
-
-        foreach (var reactiveProp in reactiveProps)
-        {
-          if (reactiveProp == null)
-            continue;
-          reactiveProp.Subscribe(x => process());
-        }
-
-        if (reactiveProps.Count == 0)
-          process();
+        WatchAndProcess(forAttribute.GetReactiveProperties(Scope, parent, null, scope), parent, process);
         return;
       }
 
       UIEntities = BuildAndAddEntity(style, parent, scope);
       parent?.OrderChildren();
+    }
+
+    /// <summary>
+    /// Runs an if or for whenever what it reads changes, or once when it reads nothing reactive. The subscriptions belong
+    /// to the parent element, so they end when the parent is removed (or rebuilt by an outer if or for)
+    /// </summary>
+    /// <param name="reactiveProps">The reactive properties the attribute reads</param>
+    /// <param name="parent">The element the if or for generates into</param>
+    /// <param name="process">The callback that shows the elements</param>
+    private static void WatchAndProcess(List<IReactiveProperty?> reactiveProps, UIEntity parent, Action process)
+    {
+      var watched = false;
+      foreach (var reactiveProp in reactiveProps)
+      {
+        if (reactiveProp == null)
+          continue;
+
+        // Subscribing reports the current value straight away, which runs the first process
+        parent.Disposables.Add(reactiveProp.Subscribe(x => process()));
+        watched = true;
+      }
+
+      if (!watched)
+        process();
     }
 
     /// <summary>
@@ -427,9 +439,14 @@ namespace BlueJay.UI.Component.Nodes
                 prop.SetValue(sa.Style, item.GetValue(Scope, element, null, scope));
                 break;
               case StyleAttribute.StyleItemType.Hover:
+                // Hover styles are only made for elements that use them
+                sa.HoverStyle ??= new ChildStyle();
                 prop.SetValue(sa.HoverStyle, item.GetValue(Scope, element, null, scope));
                 break;
             }
+
+            // Subscribing runs the callback straight away, which reads the addon back from the entity
+            element.Entity.Update(sa);
 
             foreach (var reactive in item.GetReactiveProperties(Scope, element, null, scope))
             {
@@ -443,6 +460,7 @@ namespace BlueJay.UI.Component.Nodes
                       prop.SetValue(sa.Style, item.GetValue(Scope, element, null, scope));
                       break;
                     case StyleAttribute.StyleItemType.Hover:
+                      sa.HoverStyle ??= new ChildStyle();
                       prop.SetValue(sa.HoverStyle, item.GetValue(Scope, element, null, scope));
                       break;
                   }

@@ -1,4 +1,5 @@
 ﻿using BlueJay.Component.System;
+using BlueJay.Component.System.Events;
 using BlueJay.Component.System.Interfaces;
 using BlueJay.Events;
 using BlueJay.Common.Events.Keyboard;
@@ -161,6 +162,10 @@ namespace BlueJay.UI
     {
       provider.AddSystem<UILayoutSystem>();
       provider.AddEventListener<UILayoutRequestEventListener, UIUpdateEvent>();
+
+      // Adding, removing, showing and hiding UI entities request a layout, so layout never has to look for changes
+      provider.AddEventListener<UILayerChangeEventListener, LayerChangeEvent>();
+      provider.AddEventListener<UIActiveChangeEventListener, ActiveChangeEvent>();
       return provider;
     }
 

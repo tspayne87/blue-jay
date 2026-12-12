@@ -173,7 +173,8 @@ namespace BlueJay.UI.Component.Nodes
       {
         if (disposing)
         {
-          foreach (var child in Children)
+          // Children leave this list as they are disposed, so walk a copy
+          foreach (var child in Children.ToArray())
             child.Dispose();
 
           // Detaches from the parent lineage, clears focus and disposes generated textures before removing
@@ -182,6 +183,10 @@ namespace BlueJay.UI.Component.Nodes
 
           foreach (var item in Disposables)
             item.Dispose();
+          Disposables.Clear();
+
+          // Leave the parent so rebuilt ifs and loops do not leave disposed elements in its children
+          Parent = null;
         }
         disposedValue = true;
       }

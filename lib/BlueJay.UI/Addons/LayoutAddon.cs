@@ -16,11 +16,6 @@ namespace BlueJay.UI.Addons
     public Point GridPosition { get; set; }
 
     /// <summary>
-    /// If the element was active the last time layout looked at it, used to notice elements being shown or hidden
-    /// </summary>
-    public bool WasActive { get; set; }
-
-    /// <summary>
     /// The cached nine patch background, null when the element has no nine patch
     /// </summary>
     public ITexture2DContainer? Background { get; set; }
