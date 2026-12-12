@@ -79,7 +79,11 @@ namespace BlueJay.UI.Component.Nodes
     /// <returns>Will return the options for creating the texture node</returns>
     private UITextureOptions GetOptions(UIComponent component, Dictionary<string, object>? scope)
     {
-      return new UITextureOptions(ExtractStringDetails(_attributes["AssetName"], component, scope))
+      var assetName = ExtractStringDetails(_attributes["AssetName"], component, scope);
+      if (string.IsNullOrEmpty(assetName))
+        throw new InvalidOperationException("A Texture needs an AssetName to load");
+
+      return new UITextureOptions(assetName)
       {
         FrameCount = ExtractIntDetails(_attributes["FrameCount"], component, scope),
         FrameTickAmount = ExtractIntDetails(_attributes["FrameTickAmount"], component, scope),

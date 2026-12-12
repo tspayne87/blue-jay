@@ -14,7 +14,7 @@ namespace BlueJay.UI.Component.Nodes
     /// <summary>
     /// The service provider meant to remove entities from the system
     /// </summary>
-    private readonly IServiceProvider _serviceProvider;
+    private readonly IServiceProvider? _serviceProvider;
 
     /// <summary>
     /// The stored entity for the UIElement

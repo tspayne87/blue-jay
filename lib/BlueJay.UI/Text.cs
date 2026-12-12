@@ -47,7 +47,7 @@ namespace BlueJay.UI
       return Value.EndsWith(value, comparisonType);
     }
 
-    public override bool Equals(object obj)
+    public override bool Equals(object? obj)
     {
       Value = Value ?? string.Empty;
       if (obj is Text objText)

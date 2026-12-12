@@ -10,7 +10,9 @@ namespace BlueJay.UI.Component.Interactivity.Dropdown
   [View(@"
 <Container @Select=""ToggleMenu()"">
   {{Text}}
-  <Slot />
+  <Container if=""ShowMenu"">
+    <Slot />
+  </Container>
 </Container>
     ")]
   public class DropdownInput : UIComponent

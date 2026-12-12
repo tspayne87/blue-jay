@@ -119,17 +119,35 @@ namespace BlueJay.UI.Test
     }
 
     [Fact]
-    public void ClickingADropdownItemSelectsItAndLeavesTheMenuClosed()
+    public void TheDropdownMenuOpensAndClosesFromTheHeader()
     {
       var component = Generate("<DropdownInput :Model=\"Selected\"><DropdownItem :Value=\"ItemValue\" /></DropdownInput>");
       var dropdown = Provider.GetFirstUIRootEntity()!;
-      var item = dropdown.GetAddon<LineageAddon>().Children.Single(x => !x.Contains<TextAddon>());
-      var menu = Assert.Single(component.Children.OfType<DropdownInput>());
+      Assert.DoesNotContain("Test: 3", Provider.GetUIDebugStructureString());
 
+      Click(Inside(dropdown));
+      Assert.Contains("Test: 3", Provider.GetUIDebugStructureString());
+
+      Click(Inside(dropdown));
+      Assert.DoesNotContain("Test: 3", Provider.GetUIDebugStructureString());
+    }
+
+    [Fact]
+    public void ClickingADropdownItemSelectsItAndClosesTheMenu()
+    {
+      var component = Generate("<DropdownInput :Model=\"Selected\"><DropdownItem :Value=\"ItemValue\" /></DropdownInput>");
+      var dropdown = Provider.GetFirstUIRootEntity()!;
+      var menu = Assert.Single(component.Children.OfType<DropdownInput>());
+      Click(Inside(dropdown));
+      Tick(2);
+
+      // The item is the deepest container that is not text
+      var item = Walk().Last(x => !x.Contains<TextAddon>());
       Click(Inside(item));
 
       Assert.Equal(3, component.Selected.Value);
       Assert.False(menu.ShowMenu.Value);
+      Assert.DoesNotContain("Test: 3", Provider.GetUIDebugStructureString());
     }
   }
 }

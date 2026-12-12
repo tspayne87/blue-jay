@@ -130,8 +130,8 @@ namespace BlueJay.UI.Component.Interactivity
       if (_selected && _tickOffset != 0)
       {
         var tick = (evt.Position.X - _xOffset) / _tickOffset;
-        LeftOffset.Value = MathHelper.Clamp((int)((int)tick * _tickOffset) + Padding.Value, Padding.Value, _innerWidth);
-        Model.Value = MathHelper.Clamp((int)tick * (Max.Value / Ticks.Value), Min.Value, Max.Value);
+        LeftOffset.Value = MathUtils.Clamp((int)((int)tick * _tickOffset) + Padding.Value, Padding.Value, _innerWidth);
+        Model.Value = MathUtils.Clamp((int)tick * (Max.Value / Ticks.Value), Min.Value, Max.Value);
       }
       return true;
     }
