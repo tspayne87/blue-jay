@@ -47,8 +47,8 @@ namespace BlueJay.Shared.Components
     <Button @Select=""RemoveRandomItem()"">Remove Random</Button>
 
     <Button for=""#item in {{DropdownItems}}"" Style=""GridColumns: 2; ColumnGap: 5, 5"" @Select=""ToggleItem(#item)"">
-      <Container @Select=""ToggleItem(#item)"">{{#item.Name}}</Container>
-      <Container if=""#item.Toggled"" @Select=""ToggleItem(#item)"">Toggled</Container>
+      <Container>{{#item.Name}}</Container>
+      <Container if=""#item.Toggled"">Toggled</Container>
     </Button>
   </Container>
   <Container Style=""TextAlign: Left"">{{ShowDropdownItem(Dropdown)}}</Container>

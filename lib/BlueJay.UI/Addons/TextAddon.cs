@@ -39,6 +39,31 @@ namespace BlueJay.UI.Addons
     internal (object? Font, int Size) RenderFont { get; set; }
 
     /// <summary>
+    /// The text the cached fit was made from
+    /// </summary>
+    internal string? FitSource { get; set; }
+
+    /// <summary>
+    /// The width the cached fit was made for
+    /// </summary>
+    internal int FitWidth { get; set; }
+
+    /// <summary>
+    /// The font the cached fit was made with
+    /// </summary>
+    internal (object? Font, int Size) FitFont { get; set; }
+
+    /// <summary>
+    /// The cached fitted text, lines separated by new lines
+    /// </summary>
+    internal string FitResult { get; set; }
+
+    /// <summary>
+    /// The measured size of the cached fitted text
+    /// </summary>
+    internal Vector2 FitSize { get; set; }
+
+    /// <summary>
     /// Constructor to build out the text addon
     /// </summary>
     /// <param name="text">The default text</param>
@@ -47,6 +72,7 @@ namespace BlueJay.UI.Addons
       Text = text;
       RenderText = string.Empty;
       RenderColor = null;
+      FitResult = string.Empty;
     }
   }
 }

@@ -69,8 +69,21 @@ namespace BlueJay.UI.Rendering
     /// <returns>Will return false when no font was set on the entity or its ancestors</returns>
     /// <exception cref="InvalidOperationException">Thrown when the style names a font that was never loaded</exception>
     public static bool TryResolve(IEntity entity, IFontCollection fonts, out UIFont font)
+      => TryResolve(entity.GetStyle(x => x.Font), entity.GetStyle(x => x.TextureFont), entity.GetStyle(x => x.TextureFontSize), fonts, out font);
+
+    /// <summary>
+    /// Resolves a font from style values that were already inherited, a sprite font wins over a texture font
+    /// </summary>
+    /// <param name="spriteName">The sprite font name, if any</param>
+    /// <param name="textureName">The texture font name, if any</param>
+    /// <param name="textureSize">The texture font size, 1 when not set</param>
+    /// <param name="fonts">The font collection to find the fonts in</param>
+    /// <param name="font">The resolved font</param>
+    /// <returns>Will return true if a font name was set</returns>
+    /// <exception cref="InvalidOperationException">When a font name was set but the font was never added</exception>
+    public static bool TryResolve(string? spriteName, string? textureName, int? textureSize, IFontCollection fonts, out UIFont font)
     {
-      if (entity.TryGetStyle(x => x.Font, out var spriteName) && spriteName != null)
+      if (spriteName != null)
       {
         if (!fonts.SpriteFonts.TryGetValue(spriteName, out var spriteFont))
           throw new InvalidOperationException($"The sprite font '{spriteName}' was used in a UI style but was never added to the font collection");
@@ -78,11 +91,11 @@ namespace BlueJay.UI.Rendering
         return true;
       }
 
-      if (entity.TryGetStyle(x => x.TextureFont, out var textureName) && textureName != null)
+      if (textureName != null)
       {
         if (!fonts.TextureFonts.TryGetValue(textureName, out var textureFont))
           throw new InvalidOperationException($"The texture font '{textureName}' was used in a UI style but was never added to the font collection");
-        font = new UIFont(textureFont, entity.GetStyle(x => x.TextureFontSize) ?? 1);
+        font = new UIFont(textureFont, textureSize ?? 1);
         return true;
       }
 

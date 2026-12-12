@@ -41,8 +41,13 @@ namespace BlueJay.UI
     private int? _columnSpan = null;
 
     /// <summary>
-    /// The column offset this element should use in its parent element
+    /// The number of grid cells to skip before this element in its parent element
     /// </summary>
+    /// <remarks>
+    /// Skipped cells flow on to the next row like the elements themselves: in a 5 column grid, an element at column 2
+    /// with an offset of 3 skips columns 2 to 4 and starts the next row at column 0. That makes an offset that reaches the
+    /// end of the row a line break. An element that still does not fit where the skip ends starts the next row
+    /// </remarks>
     private int? _columnOffset = null;
 
     /// <summary>
@@ -188,8 +193,13 @@ namespace BlueJay.UI
     public virtual int ColumnSpan { get => _columnSpan ?? 1; set => _columnSpan = Math.Max(value, 0); }
 
     /// <summary>
-    /// The column offset this element should use in its parent element
+    /// The number of grid cells to skip before this element in its parent element
     /// </summary>
+    /// <remarks>
+    /// Skipped cells flow on to the next row like the elements themselves: in a 5 column grid, an element at column 2
+    /// with an offset of 3 skips columns 2 to 4 and starts the next row at column 0. That makes an offset that reaches the
+    /// end of the row a line break. An element that still does not fit where the skip ends starts the next row
+    /// </remarks>
     public virtual int ColumnOffset { get => _columnOffset ?? 0; set => _columnOffset = Math.Max(value, 0); }
 
     /// <summary>

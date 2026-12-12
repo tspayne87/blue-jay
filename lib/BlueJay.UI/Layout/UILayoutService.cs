@@ -41,6 +41,15 @@ namespace BlueJay.UI.Layout
       public Vector2 ScreenPosition;
       public string FittedText = string.Empty;
       public Vector2 TextSize;
+      public UIFont Font;
+      public bool HasFont;
+
+      // Text styles inherited down the element tree, the same values IEntityExtensions.GetStyle finds by walking up
+      public string? InheritedFont;
+      public string? InheritedTextureFont;
+      public int? InheritedTextureFontSize;
+      public Color? InheritedTextColor;
+      public TextAlign? InheritedTextAlign;
     }
 
     /// <summary>
@@ -67,6 +76,11 @@ namespace BlueJay.UI.Layout
     /// The active elements in draw order, back to front
     /// </summary>
     private readonly List<IEntity> _drawOrder = new List<IEntity>();
+
+    /// <summary>
+    /// Scratch list used to sort the draw order, reused between layouts
+    /// </summary>
+    private readonly List<(int ZIndex, int Index)> _order = new List<(int ZIndex, int Index)>();
 
     /// <summary>
     /// The size of the last layout request
@@ -256,6 +270,11 @@ namespace BlueJay.UI.Layout
         Padding = style.Padding ?? Padding.Zero,
         IsAbsolute = style.Position == Position.Absolute,
         IsText = entity.Contains<TextAddon>(),
+        InheritedFont = style.Font ?? parent?.InheritedFont,
+        InheritedTextureFont = style.TextureFont ?? parent?.InheritedTextureFont,
+        InheritedTextureFontSize = style.TextureFontSize ?? parent?.InheritedTextureFontSize,
+        InheritedTextColor = style.TextColor ?? parent?.InheritedTextColor,
+        InheritedTextAlign = style.TextAlign ?? parent?.InheritedTextAlign,
       };
       parent?.Children.Add(node);
       nodes.Add(node);
@@ -284,6 +303,7 @@ namespace BlueJay.UI.Layout
           continue;
         }
 
+        // Skipped cells flow on to the next row, see Style.ColumnOffset
         cursor.X += Math.Min(child.Style.ColumnOffset, columns);
         if (cursor.X >= columns)
         {
@@ -348,7 +368,8 @@ namespace BlueJay.UI.Layout
       if (!node.IsText || node.Width <= 0)
         return;
 
-      node.FittedText = UITextRenderer.Fit(node.Entity, node.Entity.GetAddon<TextAddon>().Text, node.Width, _fonts, out node.TextSize);
+      node.HasFont = UIFont.TryResolve(node.InheritedFont, node.InheritedTextureFont, node.InheritedTextureFontSize, _fonts, out node.Font);
+      node.FittedText = UITextRenderer.Fit(node.Entity, node.Width, node.Padding, node.HasFont, node.Font, out node.TextSize);
 
       if (node.Height == 0 && node.FittedText.Length > 0)
         node.Height = (int)Math.Ceiling(node.TextSize.Y) + node.Padding.TopBottom;
@@ -530,7 +551,8 @@ namespace BlueJay.UI.Layout
     /// Redraws the text texture only when the text, color, font, position or size changed
     /// </summary>
     private void UpdateText(Node node)
-      => UITextRenderer.Update(_renderer, _fonts, node.Entity, node.FittedText, node.Width, node.Height);
+      => UITextRenderer.Update(_renderer, node.Entity, node.FittedText, node.TextSize, node.HasFont, node.Font, node.Padding,
+        node.InheritedTextColor ?? Color.Black, node.InheritedTextAlign ?? TextAlign.Center, node.Width, node.Height);
 
     /// <summary>
     /// Records which entities are active so the next update can notice elements being shown or hidden
@@ -555,13 +577,16 @@ namespace BlueJay.UI.Layout
     /// </summary>
     private void BuildDrawOrder(List<Node> nodes)
     {
+      _order.Clear();
+      for (var i = 0; i < nodes.Count; ++i)
+        _order.Add((nodes[i].Style.ZIndex, i));
+
+      // List.Sort is not stable, so the tree index breaks ties to keep tree order within a z-index
+      _order.Sort();
+
       _drawOrder.Clear();
-      var ordered = nodes
-        .Select((node, index) => (node, index))
-        .OrderBy(x => x.node.Style.ZIndex)
-        .ThenBy(x => x.index);
-      foreach (var (node, _) in ordered)
-        _drawOrder.Add(node.Entity);
+      foreach (var (_, index) in _order)
+        _drawOrder.Add(nodes[index].Entity);
     }
   }
 }

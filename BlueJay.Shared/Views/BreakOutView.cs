@@ -45,6 +45,8 @@ namespace BlueJay.Shared.Views
       // Rendering systems
       serviceProvider.AddSystem<BreakoutRenderingSystem>();
       serviceProvider.AddSystem<RenderingSystem>();
+      // The UI draws its own backgrounds and nine patches, registered last so it sits on top of the game
+      serviceProvider.AddUIRenderSystems();
 
       // Add event listeners that could happen in the system
       serviceProvider.AddEventListener<KeyboardPressEventListener, KeyboardPressEvent>();

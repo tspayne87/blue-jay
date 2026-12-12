@@ -168,5 +168,20 @@ namespace BlueJay.UI.Test
       Assert.Equal("World", Renderer.TextCalls.Last().Text);
       first.Verify(x => x.Dispose(), global::Moq.Times.Once());
     }
+
+    [Fact]
+    public void ResizingRewrapsTheText()
+    {
+      // 9 characters of 8 pixels: too wide for 40, fits in 100
+      Provider.AddText("aaaa bbbb", TextStyle());
+      Layout(40);
+      Assert.Equal("aaaa\nbbbb", Renderer.TextCalls.Last().Text);
+
+      Layout(100);
+      Assert.Equal("aaaa bbbb", Renderer.TextCalls.Last().Text);
+
+      Layout(40);
+      Assert.Equal("aaaa\nbbbb", Renderer.TextCalls.Last().Text);
+    }
   }
 }

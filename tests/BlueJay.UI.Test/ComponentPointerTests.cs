@@ -16,7 +16,7 @@ namespace BlueJay.UI.Test
   /// <summary>
   /// Holds the built-in input components the pointer tests click on
   /// </summary>
-  [Component(typeof(SwitchInput), typeof(SliderInput), typeof(DropdownInput), typeof(DropdownItem))]
+  [Component(typeof(SwitchInput), typeof(SliderInput), typeof(DropdownInput), typeof(DropdownMenu), typeof(DropdownItem))]
   public class PointerTestComponent : UIComponent
   {
     public readonly ReactiveProperty<bool> On = new ReactiveProperty<bool>(false);
@@ -118,10 +118,15 @@ namespace BlueJay.UI.Test
       Assert.Equal(0, component.Value.Value);
     }
 
+    /// <summary>
+    /// A dropdown built the way the sample page builds one, the menu component shows and hides the items
+    /// </summary>
+    private const string Dropdown = "<DropdownInput :Model=\"Selected\"><DropdownMenu><DropdownItem :Value=\"ItemValue\" /></DropdownMenu></DropdownInput>";
+
     [Fact]
     public void TheDropdownMenuOpensAndClosesFromTheHeader()
     {
-      var component = Generate("<DropdownInput :Model=\"Selected\"><DropdownItem :Value=\"ItemValue\" /></DropdownInput>");
+      var component = Generate(Dropdown);
       var dropdown = Provider.GetFirstUIRootEntity()!;
       Assert.DoesNotContain("Test: 3", Provider.GetUIDebugStructureString());
 
@@ -135,7 +140,7 @@ namespace BlueJay.UI.Test
     [Fact]
     public void ClickingADropdownItemSelectsItAndClosesTheMenu()
     {
-      var component = Generate("<DropdownInput :Model=\"Selected\"><DropdownItem :Value=\"ItemValue\" /></DropdownInput>");
+      var component = Generate(Dropdown);
       var dropdown = Provider.GetFirstUIRootEntity()!;
       var menu = Assert.Single(component.Children.OfType<DropdownInput>());
       Click(Inside(dropdown));

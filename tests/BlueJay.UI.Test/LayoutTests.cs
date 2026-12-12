@@ -59,8 +59,8 @@ namespace BlueJay.UI.Test
       Layout();
 
       Assert.Equal(new Rectangle(0, 0, 75, 10), Bounds(wide));
-      // Current behavior: the offset pushes the element past the last column, it wraps and the offset is used up by the
-      // wrap, so it lands in column 0 of the next row rather than column 1. Revisit in the Tier 3 layout rewrite.
+      // The offset skips the one cell left in the row, so the element starts the next row at column 0. Kept on purpose:
+      // the UI component sample page uses an offset that reaches the end of the row as a line break
       Assert.Equal(new Rectangle(0, 10, 25, 10), Bounds(offset));
     }
 
