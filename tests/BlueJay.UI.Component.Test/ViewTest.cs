@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace BlueJay.UI.Component.Test
 {
-  public class ViewTest : GameTest
+  public class ViewTest : ComponentTest
   {
     [Fact]
     public void SingleElement()

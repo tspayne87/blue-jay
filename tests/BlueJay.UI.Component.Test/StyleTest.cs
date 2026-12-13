@@ -5,7 +5,7 @@ using BlueJay.UI.Addons;
 
 namespace BlueJay.UI.Component.Test
 {
-  public class StyleTest : GameTest
+  public class StyleTest : ComponentTest
   {
     [Fact]
     public void PaddingOneNumber()

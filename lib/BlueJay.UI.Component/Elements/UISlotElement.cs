@@ -12,15 +12,14 @@ namespace BlueJay.UI.Component.Elements
     /// <summary>
     /// The slot element constructo meant to attach the node scope and attributes for the scope itself
     /// </summary>
-    /// <param name="scope">The node scope for this slot</param>
     /// <param name="attributes">The attributes for this slot</param>
-    public UISlotElement(NodeScope scope, List<UIElementAttribute> attributes)
-      : base("slot", scope, attributes) { }
+    public UISlotElement(List<UIElementAttribute> attributes)
+      : base("slot", attributes) { }
 
     /// <inheritdoc />
-    protected override Node? CreateNode()
+    protected override Node? CreateNode(NodeScope scope)
     {
-      return new SlotNode(Scope, Attributes);
+      return new SlotNode(scope, Attributes);
     }
   }
 }

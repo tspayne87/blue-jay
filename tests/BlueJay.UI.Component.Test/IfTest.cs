@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace BlueJay.UI.Component.Test
 {
-  public class IfTest : GameTest
+  public class IfTest : ComponentTest
   {
     [Fact]
     public void Basic()

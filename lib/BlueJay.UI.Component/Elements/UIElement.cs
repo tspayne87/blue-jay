@@ -7,6 +7,11 @@ namespace BlueJay.UI.Component.Elements
   /// The abstract UIElement that all other UIElements will inherit from and where all the basic functionallity
   /// exists to create the internal node tree to handle the UI Entities in the game itself
   /// </summary>
+  /// <remarks>
+  /// Elements are a parsed template and are shared by every use of the component (see
+  /// <see cref="Language.JayTMLTemplateCache"/>), so they hold no instance state. Each use gets its own nodes and scope from
+  /// <see cref="GenerateShadowTree"/>, and nodes must copy anything they change.
+  /// </remarks>
   internal abstract class UIElement
   {
     /// <summary>
@@ -30,11 +35,6 @@ namespace BlueJay.UI.Component.Elements
     public List<UIElementAttribute> Attributes { get; }
 
     /// <summary>
-    /// The node scope that has been attached to this element
-    /// </summary>
-    public NodeScope Scope { get; }
-
-    /// <summary>
     /// The parent element that this element should have
     /// </summary>
     public UIElement? Parent
@@ -55,24 +55,27 @@ namespace BlueJay.UI.Component.Elements
     /// Constructor meant to buidl out the UIElement
     /// </summary>
     /// <param name="name">The name of the element</param>
-    /// <param name="scope">The node scope that has been attached to this element</param>
     /// <param name="attributes">The attributes that should exist for this element</param>
-    public UIElement(string name, NodeScope scope, List<UIElementAttribute> attributes)
+    public UIElement(string name, List<UIElementAttribute> attributes)
     {
       Name = name;
-      Scope = scope;
       Attributes = attributes;
       Children = new List<UIElement>();
     }
 
 
-    public NodeRoot GenerateShadowTree()
+    /// <summary>
+    /// Builds the nodes for one use of this template
+    /// </summary>
+    /// <param name="scope">The node scope of this use, it creates the component instances</param>
+    /// <returns>Will return the root node of the new tree</returns>
+    public NodeRoot GenerateShadowTree(NodeScope scope)
     {
-      var node = GenerateNode(null);
+      var node = GenerateNode(null, scope);
       if (node == null)
         throw new ArgumentNullException("Could not generate shadow tree with a blank root node");
 
-      var root = new NodeRoot(Scope);
+      var root = new NodeRoot(scope);
       node.Parent = root;
       return root;
     }
@@ -81,17 +84,18 @@ namespace BlueJay.UI.Component.Elements
     /// Generates a node and attaches it's parent as well as finds where all its children should go
     /// </summary>
     /// <param name="parent">The parent that this node should have</param>
+    /// <param name="scope">The node scope of this use of the template</param>
     /// <returns>Will return the generated node from the element</returns>
-    private Node? GenerateNode(Node? parent)
+    private Node? GenerateNode(Node? parent, NodeScope scope)
     {
-      var result = CreateNode();
+      var result = CreateNode(scope);
       if (result != null)
       { // As long as a node is created we need to setup the node with it's parent and children
         result.Parent = parent;
 
         var slottedNode = GetSlottedNode(result);
         foreach (var child in Children)
-          child.GenerateNode(slottedNode);
+          child.GenerateNode(slottedNode, scope);
       }
       return result;
     }
@@ -109,8 +113,8 @@ namespace BlueJay.UI.Component.Elements
     /// <summary>
     /// Helper method meant to create the current node based on the type of UIElement
     /// </summary>
-    /// <param name="provider">The service provider meant to help with getting injected services from</param>
+    /// <param name="scope">The node scope of this use of the template</param>
     /// <returns>Will return the root node for the tree created</returns>
-    protected abstract Node? CreateNode();
+    protected abstract Node? CreateNode(NodeScope scope);
   }
 }

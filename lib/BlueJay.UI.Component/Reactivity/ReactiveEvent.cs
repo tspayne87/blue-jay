@@ -16,6 +16,13 @@
     public EventType Type { get; set; }
 
     /// <summary>
+    /// The position in a collection that changed, null when the change is not about one item (or not a collection). An
+    /// <see cref="EventType.Add"/> means an item now sits at this index, a <see cref="EventType.Remove"/> means the item
+    /// that sat here is gone, and an <see cref="EventType.Update"/> means the item here was replaced
+    /// </summary>
+    public int? Index { get; set; }
+
+    /// <summary>
     /// The event type enumeration
     /// </summary>
     [Flags]

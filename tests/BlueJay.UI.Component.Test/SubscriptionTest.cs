@@ -9,7 +9,7 @@ namespace BlueJay.UI.Component.Test
   /// <summary>
   /// Checks that if and for let go of what they watch when the elements around them are rebuilt or removed
   /// </summary>
-  public class SubscriptionTest : GameTest
+  public class SubscriptionTest : ComponentTest
   {
     [Fact]
     public void AnIfInsideAForUnsubscribesWhenTheLoopRebuilds()

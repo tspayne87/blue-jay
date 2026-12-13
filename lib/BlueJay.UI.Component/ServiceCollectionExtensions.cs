@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using BlueJay.UI.Component.Language;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueJay.UI.Component
 {
@@ -15,6 +16,8 @@ namespace BlueJay.UI.Component
     public static IServiceCollection AddComponentUI(this IServiceCollection serviceCollection)
     {
       return serviceCollection
+        // Templates do not depend on the view, so each one is parsed once for the whole game
+        .AddSingleton<JayTMLTemplateCache>()
         .AddScoped<UIComponentCollection>();
     }
   }

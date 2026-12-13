@@ -1,4 +1,5 @@
 ﻿using BlueJay.UI.Component.Elements.Attributes;
+using BlueJay.UI.Component.Language;
 using BlueJay.UI.Component.Nodes;
 
 namespace BlueJay.UI.Component.Elements
@@ -14,27 +15,33 @@ namespace BlueJay.UI.Component.Elements
     protected readonly Type _type;
 
     /// <summary>
+    /// The template cache the component's own template comes from
+    /// </summary>
+    private readonly JayTMLTemplateCache _templates;
+
+    /// <summary>
     /// Constructo meant to create a component element to unwrap on creation
     /// </summary>
-    /// <param name="scope">The current node scope this component should exist on</param>
     /// <param name="type">The type of component that will need to be generated</param>
     /// <param name="attributes">The attributes that should be attached to the component being created</param>
-    public UIComponentElement(NodeScope scope, Type type, List<UIElementAttribute> attributes)
-      : base(type.Name, scope, attributes)
+    /// <param name="templates">The template cache the component's own template comes from</param>
+    public UIComponentElement(Type type, List<UIElementAttribute> attributes, JayTMLTemplateCache templates)
+      : base(type.Name, attributes)
     {
       _type = type;
+      _templates = templates;
     }
 
     /// <inheritdoc />
-    protected override Node? CreateNode()
+    protected override Node? CreateNode(NodeScope scope)
     {
-      var node = Scope.ServiceProvider.ParseJayTML(_type, Scope.AddChild(_type));
-      if (node is NodeRoot root)
-      {
-        InjectAttributes(root);
-        return root;
-      }
-      return null;
+      // The component's template is parsed once, each use of it builds its own nodes in its own scope
+      var root = _templates.Get(_type)?.GenerateShadowTree(scope.AddChild(_type));
+      if (root == null)
+        return null;
+
+      InjectAttributes(root);
+      return root;
     }
 
     /// <inheritdoc />
@@ -88,16 +95,18 @@ namespace BlueJay.UI.Component.Elements
         }
 
         attr.UseParentScope = true;
+        var attributes = node.Children[0].Attributes;
         if (attr is StyleAttribute styleAttr)
         {
-          var nodeStyle = node.Children[0].Attributes.FirstOrDefault(x => x is StyleAttribute) as StyleAttribute;
-          if (nodeStyle != null)
+          // The node's style attribute comes from the shared template, so the merged one replaces it on this node only
+          var index = attributes.FindIndex(x => x is StyleAttribute);
+          if (index != -1)
           {
-            nodeStyle.Styles.AddRange(styleAttr.Styles);
+            attributes[index] = ((StyleAttribute)attributes[index]).Concat(styleAttr);
             continue;
           }
         }
-        node.Children[0].Attributes.Add(attr);
+        attributes.Add(attr);
       }
     }
   }

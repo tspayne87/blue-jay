@@ -4,8 +4,17 @@ This project is meant to build on top of what was done in the BlueJay.UI framewo
 ## JayTML
 JayTML is a very basic idea of an xlm parser that will create all the elements from the BlueJay.UI framework and bind the component given to it so that it can react to changes on the fly.
 
+- `AddComponentUI()` on the service collection is required. It registers the template cache.
+- **Each template is parsed once.** Parsing a template lexes it and compiles its expressions. That result does not depend on the component instance, since the compiled expressions take the component as a parameter. `JayTMLTemplateCache`, a singleton, keeps the parsed element tree per component type and template. Every use of a component builds only its own nodes and scope from it.
+  - Elements hold no instance state. Nodes copy their attribute lists, and styles written where a component is used are merged into a copy of its root's style attribute, so one use never changes another.
+- **Styles need no reflection while building.** Each style item gets a setter delegate when the template is parsed. Nine patches are made once per texture and shared by every element that uses them.
+
 ## Reactivity
 This project exposes various reactive properties to listen on when the values changes so that the UI can change when it does.
+
+`ReactiveCollection` events carry the `Index` of the item that changed: `Add` and `Insert` report an add, `RemoveAt` and `Remove` a remove, and setting an item an update. `Clear` and setting `Value` have no index.
+
+**A `for` over a reactive collection is patched, not rebuilt.** When the change has an index and is about the list being looped over, only that item's elements are built, removed or rebuilt, and the other items keep their elements. Anything else rebuilds the whole loop: a change with no index, or a change to something else the loop reads (such as the `Count` in `0..{{Count}}`). New items are placed among their siblings in the element tree, and `AddUIComponentSystems()` (the node weight listener) puts the UI entities in the same order.
 
 Every subscription the UI makes belongs to an element and is disposed with it. An `if` or `for` watches its values for the element it generates into, so when an outer `if` hides or an outer `for` rebuilds, the inner ones stop watching too. Disposed elements also leave their parent's children.
 

@@ -1,10 +1,6 @@
-﻿using Antlr4.Runtime;
-using BlueJay.UI.Component.Attributes;
-using BlueJay.UI.Component.Language;
+﻿using BlueJay.UI.Component.Language;
 using Microsoft.Extensions.DependencyInjection;
 using BlueJay.UI.Component.Nodes;
-using BlueJay.UI.Component.Elements;
-using BlueJay.Utils;
 using BlueJay.Events;
 using BlueJay.UI.Component.Events;
 using BlueJay.UI.Component.Events.EventListeners;
@@ -70,13 +66,14 @@ namespace BlueJay.UI.Component
     /// <returns>Will return a node that can be generate and attach to underlining UI entities</returns>
     internal static INode? ParseJayTML(this IServiceProvider provider, Type componentType, NodeScope? scope = null)
     {
-      var view = Attribute.GetCustomAttribute(componentType, typeof(ViewAttribute)) as ViewAttribute;
-      return ParseJayTML(provider, view?.XML ?? String.Empty, componentType, scope ?? new NodeScope(provider, componentType));
+      var element = provider.GetRequiredService<JayTMLTemplateCache>().Get(componentType);
+      return element?.GenerateShadowTree(scope ?? new NodeScope(provider, componentType));
     }
 
     /// <summary>
     /// The internal workings to generate a node structure that handles creating and binding to the underlining
-    /// UI entities that are created by it
+    /// UI entities that are created by it. The template is parsed once and kept by <see cref="JayTMLTemplateCache"/>, each
+    /// call only builds the nodes
     /// </summary>
     /// <param name="provider">The service provider mean to inject various services into the generators</param>
     /// <param name="xml">The xml string that needs to be parsed by the internal language</param>
@@ -84,21 +81,6 @@ namespace BlueJay.UI.Component
     /// <param name="scope">The current node scope we exist in when generating this element</param>
     /// <returns>Will return an internal node structure</returns>
     internal static INode? ParseJayTML(IServiceProvider provider, string xml, Type componentType, NodeScope scope)
-    {
-      var components = Attribute.GetCustomAttribute(componentType, typeof(ComponentAttribute)) as ComponentAttribute;
-      var stream = new AntlrInputStream(xml.Trim());
-      ITokenSource lexer = new JayTMLLexer(stream);
-      ITokenStream tokens = new CommonTokenStream(lexer);
-      var parser = new JayTMLParser(tokens);
-
-      var expr = parser.document();
-
-      var visitor = new JayTMLVisitor(provider.GetRequiredService<IContentManagerContainer>(), scope, components?.Components ?? new List<Type>());
-      var result = visitor.Visit(expr);
-
-      if (result is UIElement element)
-        return element.GenerateShadowTree();
-      return null;
-    }
+      => provider.GetRequiredService<JayTMLTemplateCache>().Get(componentType, xml)?.GenerateShadowTree(scope);
   }
 }

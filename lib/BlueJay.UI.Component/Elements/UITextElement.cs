@@ -22,20 +22,19 @@ namespace BlueJay.UI.Component.Elements
     /// <summary>
     /// A constructor to build out the text element
     /// </summary>
-    /// <param name="scope">The node scope this element is currently in</param>
     /// <param name="textCallback">The callback for the text that will need to be set for the text entity</param>
     /// <param name="reactiveProperties">The reactive properties that were found when the text callback was created</param>
-    public UITextElement(NodeScope scope, Func<UIComponent, object?, Dictionary<string, object>?, object> textCallback, List<Func<UIComponent, object?, Dictionary<string, object>?, IReactiveProperty?>> reactiveProperties)
-      : base("text", scope, new List<UIElementAttribute>())
+    public UITextElement(Func<UIComponent, object?, Dictionary<string, object>?, object> textCallback, List<Func<UIComponent, object?, Dictionary<string, object>?, IReactiveProperty?>> reactiveProperties)
+      : base("text", new List<UIElementAttribute>())
     {
       _textCallback = textCallback;
       _reactiveProperties = reactiveProperties;
     }
 
     /// <inheritdoc />
-    protected override Node? CreateNode()
+    protected override Node? CreateNode(NodeScope scope)
     {
-      return new TextNode(Scope, _textCallback, _reactiveProperties);
+      return new TextNode(scope, _textCallback, _reactiveProperties);
     }
   }
 }

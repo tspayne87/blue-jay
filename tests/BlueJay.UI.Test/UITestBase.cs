@@ -3,6 +3,7 @@ using BlueJay.Component.System.Interfaces;
 using BlueJay.Core;
 using BlueJay.Events.Interfaces;
 using BlueJay.Moq;
+using BlueJay.UI.Component;
 using BlueJay.UI.Events;
 using BlueJay.UI.Rendering;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,7 +50,8 @@ namespace BlueJay.UI.Test
       // The fake is registered before AddUI, whose TryAdd then keeps it instead of the graphics device renderer
       Game = new MockComponentSystemGame(services => services
         .AddSingleton<IUITextureRenderer>(Renderer)
-        .AddUI());
+        .AddUI()
+        .AddComponentUI());
       Game.AddTextureFont("Default");
       Provider.AddUILayout();
     }

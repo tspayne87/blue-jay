@@ -51,9 +51,14 @@ namespace BlueJay.UI.Component.Language
     private readonly Type _styleType;
 
     /// <summary>
-    /// The node scope this set of elements have
+    /// The component the expressions are bound to
     /// </summary>
-    private readonly NodeScope _scope;
+    private readonly Type _componentType;
+
+    /// <summary>
+    /// The template cache, component elements use it to find the templates of the components they hold
+    /// </summary>
+    private readonly JayTMLTemplateCache _templates;
 
     /// <summary>
     /// If we currently need to require the event object
@@ -64,13 +69,15 @@ namespace BlueJay.UI.Component.Language
     /// Constructor meant to create a JayTML expression tree
     /// </summary>
     /// <param name="content">The content manager wrapper to load data from the content manager</param>
-    /// <param name="scope">The current node scope this element tree is in</param>
+    /// <param name="templates">The template cache, component elements use it to find the templates of the components they hold</param>
+    /// <param name="componentType">The component the expressions are bound to</param>
     /// <param name="components">The list of components that this component has acccess to when generating elements</param>
-    public JayTMLVisitor(IContentManagerContainer content, NodeScope scope, List<Type> components)
+    public JayTMLVisitor(IContentManagerContainer content, JayTMLTemplateCache templates, Type componentType, List<Type> components)
     {
       _components = components;
       _content = content;
-      _scope = scope;
+      _templates = templates;
+      _componentType = componentType;
       _instanceParam = Expression.Parameter(typeof(UIComponent), "x");
       _eventParam = Expression.Parameter(typeof(object), "evt");
       _scopeParam = Expression.Parameter(typeof(Dictionary<string, object>), "scope");
@@ -97,7 +104,7 @@ namespace BlueJay.UI.Component.Language
     /// <returns>The element expression needed to export the slot from</returns>
     public override object VisitSlotElement([NotNull] JayTMLParser.SlotElementContext context)
     {
-      return new UISlotElement(_scope, new List<UIElementAttribute>());
+      return new UISlotElement(new List<UIElementAttribute>());
     }
 
     /// <summary>
@@ -133,9 +140,9 @@ namespace BlueJay.UI.Component.Language
       UIElement? node = null;
       var component = _components.FirstOrDefault(x => x.Name == context.name.Text);
       if (component != null)
-        node = new UIComponentElement(_scope, component, attrs);
+        node = new UIComponentElement(component, attrs, _templates);
       else
-        node = new UIContainerElement(context.name.Text, _scope, attrs);
+        node = new UIContainerElement(context.name.Text, attrs);
 
       foreach (var child in children)
         child.Parent = node;
@@ -161,9 +168,9 @@ namespace BlueJay.UI.Component.Language
       UIElement? node = null;
       var component = _components.FirstOrDefault(x => x.Name == context.name.Text);
       if (component != null)
-        node = new UIComponentElement(_scope, component, attrs);
+        node = new UIComponentElement(component, attrs, _templates);
       else
-        node = new UIContainerElement(context.name.Text, _scope, attrs);
+        node = new UIContainerElement(context.name.Text, attrs);
       return node;
     }
     #endregion
@@ -176,7 +183,7 @@ namespace BlueJay.UI.Component.Language
     /// <returns>Will return the comment element expression</returns>
     public override object VisitCommentContent([NotNull] JayTMLParser.CommentContentContext context)
     {
-      return new UICommentElement(_scope);
+      return new UICommentElement();
     }
 
     /// <summary>
@@ -237,7 +244,7 @@ namespace BlueJay.UI.Component.Language
 
       var expression = Expression.Lambda<Func<UIComponent, object?, Dictionary<string, object>?, object>>(Expression.Convert(expr, typeof(object)), _instanceParam, _eventParam, _scopeParam).Compile();
 
-      return new UITextElement(_scope, expression, reactiveProps);
+      return new UITextElement(expression, reactiveProps);
     }
 
     /// <summary>
@@ -434,7 +441,10 @@ namespace BlueJay.UI.Component.Language
       if (prop == null)
         throw new ArgumentNullException($"Style {name} does not exist as a style");
 
+      // Everything that only depends on the style property is worked out here, once per template, not per element
       Type toProp = Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
+      Type? newableFrom = null;
+      ConstructorInfo? newable = null;
       var callback = (UIComponent c, object? evt, Dictionary<string, object>? r) =>
       {
         if (typeof(NinePatch) == prop.PropertyType)
@@ -442,7 +452,7 @@ namespace BlueJay.UI.Component.Language
           var assetName = expression.Callback(c, evt, r) as string;
           if (assetName == null)
             throw new ArgumentNullException(nameof(assetName));
-          return new NinePatch(_content.Load<ITexture2DContainer>(assetName));
+          return _templates.GetNinePatch(assetName);
         }
         if (toProp.IsEnum)
         {
@@ -461,14 +471,40 @@ namespace BlueJay.UI.Component.Language
           if (toProp == typeof(Color))
             obj = ColorHelper.ConvertObj(obj);
 
-          var newable = toProp.GetConstructor(new Type[] { obj.GetType() });
+          // The value is nearly always the same type each time, so the constructor lookup is remembered for it
+          if (newableFrom != obj.GetType())
+          {
+            newableFrom = obj.GetType();
+            newable = toProp.GetConstructor(new Type[] { newableFrom });
+          }
           if (newable != null)
             return newable.Invoke(new object[] { obj });
         }
 
         return Convert.ChangeType(obj, toProp);
       };
-      return new StyleAttribute.StyleItem(name, type ?? StyleAttribute.StyleItemType.Basic, callback, expression.ReactiveProperties);
+      return new StyleAttribute.StyleItem(name, type ?? StyleAttribute.StyleItemType.Basic, callback, expression.ReactiveProperties, Setter(prop));
+    }
+
+    /// <summary>
+    /// Makes a delegate that sets a style property, so setting a style on an element needs no reflection
+    /// </summary>
+    /// <param name="prop">The style property</param>
+    /// <returns>Will return the setter, which takes the value as an object</returns>
+    private static Action<Style, object?> Setter(PropertyInfo prop)
+    {
+      var method = typeof(JayTMLVisitor).GetMethod(nameof(TypedSetter), BindingFlags.NonPublic | BindingFlags.Static)!;
+      return (Action<Style, object?>)method.MakeGenericMethod(prop.PropertyType).Invoke(null, new object[] { prop })!;
+    }
+
+    /// <summary>
+    /// Makes a typed setter for a style property. The delegate calls the property virtually, so hover styles keep their
+    /// own setters. A null value sets the default, the same as setting it through reflection did
+    /// </summary>
+    private static Action<Style, object?> TypedSetter<T>(PropertyInfo prop)
+    {
+      var set = (Action<Style, T>)prop.SetMethod!.CreateDelegate(typeof(Action<Style, T>));
+      return (style, value) => set(style, value == null ? default! : (T)value);
     }
 
     public override object VisitStyleAlternate([NotNull] JayTMLParser.StyleAlternateContext context)
@@ -805,7 +841,7 @@ namespace BlueJay.UI.Component.Language
     /// <returns>Will return an invocation of a property in the scope or on the context of the component this is bound to</returns>
     public override object VisitIdentifierExpression([NotNull] JayTMLParser.IdentifierExpressionContext context)
     {
-      Expression expr = Expression.Convert(_instanceParam, _scope.ComponentType);
+      Expression expr = Expression.Convert(_instanceParam, _componentType);
       for (var i = 0; i < context.ChildCount; ++i)
       {
         var identifier = Visit(context.GetChild(i)) as IdentifierResult;
@@ -923,7 +959,7 @@ namespace BlueJay.UI.Component.Language
     /// <returns>Will return in invocation method expression for further processing</returns>
     public override object VisitInvokeMethodExpression([NotNull] JayTMLParser.InvokeMethodExpressionContext context)
     {
-      var method = _scope.ComponentType.GetMethod(context.method.Text);
+      var method = _componentType.GetMethod(context.method.Text);
       if (method == null)
         throw new ArgumentNullException("Could not found method on type given");
 
@@ -945,7 +981,7 @@ namespace BlueJay.UI.Component.Language
         }
       }
 
-      return new JayExpression(Expression.Call(Expression.Convert(_instanceParam, _scope.ComponentType), method, args), reactiveProps);
+      return new JayExpression(Expression.Call(Expression.Convert(_instanceParam, _componentType), method, args), reactiveProps);
     }
     #endregion
 

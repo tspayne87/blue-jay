@@ -11,12 +11,11 @@ namespace BlueJay.UI.Component.Elements
     /// <summary>
     /// Constructor of the comment element
     /// </summary>
-    /// <param name="scope">The current node scope that should exist for this comment scope</param>
-    public UICommentElement(NodeScope scope)
-      : base("comment", scope, new List<UIElementAttribute>()) { }
+    public UICommentElement()
+      : base("comment", new List<UIElementAttribute>()) { }
 
     /// <inheritdoc />
-    protected override Node? CreateNode()
+    protected override Node? CreateNode(NodeScope scope)
       => null;
   }
 }

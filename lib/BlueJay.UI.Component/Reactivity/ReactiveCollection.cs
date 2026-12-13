@@ -61,7 +61,7 @@ namespace BlueJay.UI.Component.Reactivity
         if (!_list[index].Equals(value))
         {
           _list[index] = value;
-          Next(_list);
+          Next(_list, ReactiveEvent.EventType.Update, index);
         }
       }
     }
@@ -93,7 +93,7 @@ namespace BlueJay.UI.Component.Reactivity
     public void Insert(int index, T item)
     {
       _list.Insert(index, item);
-      Next(_list);
+      Next(_list, ReactiveEvent.EventType.Add, index);
     }
 
     /// <inheritdoc cref="IList" />
@@ -101,16 +101,15 @@ namespace BlueJay.UI.Component.Reactivity
     {
       if (index >= _list.Count) return;
 
-      var item = _list[index];
       _list.RemoveAt(index);
-      Next(_list, type: ReactiveEvent.EventType.Remove);
+      Next(_list, ReactiveEvent.EventType.Remove, index);
     }
 
     /// <inheritdoc cref="IList" />
     public void Add(T item)
     {
       _list.Add(item);
-      Next(_list, type: ReactiveEvent.EventType.Add);
+      Next(_list, ReactiveEvent.EventType.Add, _list.Count - 1);
     }
 
     /// <inheritdoc cref="IList" />
@@ -141,7 +140,7 @@ namespace BlueJay.UI.Component.Reactivity
       if (index == -1) return false;
 
       _list.RemoveAt(index);
-      Next(_list, type: ReactiveEvent.EventType.Remove);
+      Next(_list, ReactiveEvent.EventType.Remove, index);
       return true;
     }
 
@@ -182,9 +181,19 @@ namespace BlueJay.UI.Component.Reactivity
 
     /// <inheritdoc />
     public void Next(IList<T> value, ReactiveEvent.EventType type = ReactiveEvent.EventType.Update)
+      => Next(value, type, null);
+
+    /// <summary>
+    /// Tells the observers what changed, with the index of the item when one item changed so lists can be patched
+    /// instead of rebuilt
+    /// </summary>
+    /// <param name="value">The list</param>
+    /// <param name="type">What kind of change it was</param>
+    /// <param name="index">The index of the item that changed, null when it was not one item</param>
+    private void Next(IList<T> value, ReactiveEvent.EventType type, int? index)
     {
       foreach (var observer in _observers.ToArray())
-        observer.OnNext(new ReactiveEvent() { Data = value, Type = type });
+        observer.OnNext(new ReactiveEvent() { Data = value, Type = type, Index = index });
     }
   }
 }

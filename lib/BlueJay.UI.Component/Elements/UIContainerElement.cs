@@ -12,19 +12,18 @@ namespace BlueJay.UI.Component.Elements
     /// Constructor meant to build out a basic container element
     /// </summary>
     /// <param name="name">The name of the container element being created</param>
-    /// <param name="scope">The current node scope that this container is attached too</param>
     /// <param name="attributes">The attributes that should be assigned for this container</param>
-    public UIContainerElement(string name, NodeScope scope, List<UIElementAttribute> attributes)
-      : base(name, scope, attributes) { }
+    public UIContainerElement(string name, List<UIElementAttribute> attributes)
+      : base(name, attributes) { }
 
     /// <inheritdoc />
-    protected override Node? CreateNode()
+    protected override Node? CreateNode(NodeScope scope)
     {
       if (Name.Equals("Texture", StringComparison.OrdinalIgnoreCase))
-        return new TextureNode(Scope, Attributes);
+        return new TextureNode(scope, Attributes);
       if (Name.Equals("Sprite", StringComparison.OrdinalIgnoreCase))
-        return new SpriteNode(Scope, Attributes);
-      return new ContainerNode(Scope, Attributes);
+        return new SpriteNode(scope, Attributes);
+      return new ContainerNode(scope, Attributes);
     }
   }
 }

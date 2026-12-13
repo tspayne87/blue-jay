@@ -98,7 +98,8 @@ namespace BlueJay.UI.Component.Nodes
       _eventQueue = Scope.ServiceProvider.GetRequiredService<IEventQueue>();
 
       UIEntities = null;
-      Attributes = attributes;
+      // The attributes come from a shared template, the node gets its own list since component elements add to it
+      Attributes = new List<UIElementAttribute>(attributes);
       Children = new List<Node>();
     }
 
@@ -196,7 +197,7 @@ namespace BlueJay.UI.Component.Nodes
           }
         };
 
-        WatchAndProcess(ifAttribute.GetReactiveProperties(Scope, parent, null, scope), parent, process);
+        WatchAndProcess(ifAttribute.GetReactiveProperties(Scope, parent, null, scope), parent, _ => process());
         return;
       }
 
@@ -205,30 +206,30 @@ namespace BlueJay.UI.Component.Nodes
         if (parent?.ScopeKey == null)
           throw new ArgumentNullException("Component");
 
-        // The elements this loop shows for this parent, a node can be generated for many parents (one per loop item)
-        var shown = new List<UIEntity>();
+        // The elements this loop shows for this parent, one list per item in item order. A node can be generated for many
+        // parents (one per item of an outer loop), so this belongs to this parent
+        var rows = new List<List<UIEntity>>();
 
-        var process = () =>
+        var process = (ReactiveEvent? evt) =>
         {
-          foreach (var item in shown)
-            if (item != null)
-              RemoveElement(item);
-
-          shown = new List<UIEntity>();
           var list = forAttribute.GetValue(Scope, parent, null, scope) as IEnumerable;
           if (list == null)
             throw new ArgumentNullException("Could not create for loop since value is not an IEnumerable");
 
-          foreach (var item in list)
+          // A change to one item of the collection being looped over only touches that item's elements
+          if (!PatchRow(rows, evt, list, style, parent, scope, forAttribute.ScopeName))
           {
-            var newScope = new Dictionary<string, object>(scope ?? new Dictionary<string, object>());
-            newScope[forAttribute.ScopeName] = item;
-            var entities = BuildAndAddEntity(style, parent, newScope);
-            shown.AddRange(entities);
+            foreach (var row in rows)
+              foreach (var item in row)
+                RemoveElement(item);
+            rows.Clear();
+
+            foreach (var item in list)
+              rows.Add(BuildAndAddEntity(style, parent, ItemScope(scope, forAttribute.ScopeName, item)));
           }
 
-          UIEntities = shown;
-          parent?.OrderChildren();
+          UIEntities = rows.SelectMany(x => x).ToList();
+          parent.OrderChildren();
           TriggerUIUpdate();
         };
 
@@ -247,7 +248,7 @@ namespace BlueJay.UI.Component.Nodes
     /// <param name="reactiveProps">The reactive properties the attribute reads</param>
     /// <param name="parent">The element the if or for generates into</param>
     /// <param name="process">The callback that shows the elements</param>
-    private static void WatchAndProcess(List<IReactiveProperty?> reactiveProps, UIEntity parent, Action process)
+    private static void WatchAndProcess(List<IReactiveProperty?> reactiveProps, UIEntity parent, Action<ReactiveEvent?> process)
     {
       var watched = false;
       foreach (var reactiveProp in reactiveProps)
@@ -256,12 +257,93 @@ namespace BlueJay.UI.Component.Nodes
           continue;
 
         // Subscribing reports the current value straight away, which runs the first process
-        parent.Disposables.Add(reactiveProp.Subscribe(x => process()));
+        parent.Disposables.Add(reactiveProp.Subscribe(x => process(x)));
         watched = true;
       }
 
       if (!watched)
-        process();
+        process(null);
+    }
+
+    /// <summary>
+    /// The scope of one loop item: the scope around the loop with the item added under the loop's name
+    /// </summary>
+    private static Dictionary<string, object> ItemScope(Dictionary<string, object>? scope, string name, object? item)
+    {
+      var itemScope = scope == null ? new Dictionary<string, object>(1) : new Dictionary<string, object>(scope);
+      itemScope[name] = item!;
+      return itemScope;
+    }
+
+    /// <summary>
+    /// Changes only the row of a loop that a collection change was about: builds the added item, removes the removed one or
+    /// rebuilds the replaced one. Anything else (a whole new list, a change to something else the loop reads, rows that do
+    /// not line up with the list) is left to a full rebuild
+    /// </summary>
+    /// <param name="rows">The elements of each item, in item order</param>
+    /// <param name="evt">The change, null when the loop runs for the first time</param>
+    /// <param name="list">The list the loop is going over now</param>
+    /// <param name="style">The style the item elements inherit from</param>
+    /// <param name="parent">The element the loop generates into</param>
+    /// <param name="scope">The scope around the loop</param>
+    /// <param name="name">The name the loop gives each item</param>
+    /// <returns>Will return false when the loop needs a full rebuild instead</returns>
+    private bool PatchRow(List<List<UIEntity>> rows, ReactiveEvent? evt, IEnumerable list, Style style, UIEntity parent,
+      Dictionary<string, object>? scope, string name)
+    {
+      // Only a change to the very list being looped over says which row it is about
+      if (evt?.Index is not int index || !ReferenceEquals(evt.Data, list) || list is not IList items)
+        return false;
+
+      switch (evt.Type)
+      {
+        case ReactiveEvent.EventType.Add:
+          if (items.Count != rows.Count + 1 || index > rows.Count)
+            return false;
+          rows.Insert(index, BuildRow(rows, index, items[index], style, parent, scope, name));
+          return true;
+        case ReactiveEvent.EventType.Remove:
+          if (items.Count != rows.Count - 1 || index >= rows.Count)
+            return false;
+          foreach (var item in rows[index])
+            RemoveElement(item);
+          rows.RemoveAt(index);
+          return true;
+        case ReactiveEvent.EventType.Update:
+          if (items.Count != rows.Count || index >= rows.Count)
+            return false;
+          foreach (var item in rows[index])
+            RemoveElement(item);
+          rows.RemoveAt(index);
+          rows.Insert(index, BuildRow(rows, index, items[index], style, parent, scope, name));
+          return true;
+      }
+      return false;
+    }
+
+    /// <summary>
+    /// Builds the elements of one loop item and moves them in front of the item that now follows it, since new elements
+    /// are added after all of the parent's children
+    /// </summary>
+    /// <returns>Will return the elements of the item</returns>
+    private List<UIEntity> BuildRow(List<List<UIEntity>> rows, int index, object? item, Style style, UIEntity parent,
+      Dictionary<string, object>? scope, string name)
+    {
+      var row = BuildAndAddEntity(style, parent, ItemScope(scope, name, item));
+
+      // The first element of a later item is where this item's elements go
+      UIEntity? next = null;
+      for (var i = index; i < rows.Count && next == null; ++i)
+        if (rows[i].Count > 0)
+          next = rows[i][0];
+
+      if (next != null)
+      {
+        foreach (var element in row)
+          parent.Children.Remove(element);
+        parent.Children.InsertRange(parent.Children.IndexOf(next), row);
+      }
+      return row;
     }
 
     /// <summary>
@@ -430,46 +512,43 @@ namespace BlueJay.UI.Component.Nodes
         var disposibles = new List<IDisposable>();
         foreach (var item in styleAttribute.Styles)
         {
-          var prop = typeof(Style).GetProperty(item.Name);
-          if (prop != null)
+          // The setter was made when the template was parsed, so no reflection happens here
+          switch (item.Type)
           {
-            switch (item.Type)
-            {
-              case StyleAttribute.StyleItemType.Basic:
-                prop.SetValue(sa.Style, item.GetValue(Scope, element, null, scope));
-                break;
-              case StyleAttribute.StyleItemType.Hover:
-                // Hover styles are only made for elements that use them
-                sa.HoverStyle ??= new ChildStyle();
-                prop.SetValue(sa.HoverStyle, item.GetValue(Scope, element, null, scope));
-                break;
-            }
+            case StyleAttribute.StyleItemType.Basic:
+              item.Set(sa.Style, item.GetValue(Scope, element, null, scope));
+              break;
+            case StyleAttribute.StyleItemType.Hover:
+              // Hover styles are only made for elements that use them
+              sa.HoverStyle ??= new ChildStyle();
+              item.Set(sa.HoverStyle, item.GetValue(Scope, element, null, scope));
+              break;
+          }
 
-            // Subscribing runs the callback straight away, which reads the addon back from the entity
-            element.Entity.Update(sa);
+          // Subscribing runs the callback straight away, which reads the addon back from the entity
+          element.Entity.Update(sa);
 
-            foreach (var reactive in item.GetReactiveProperties(Scope, element, null, scope))
-            {
-              if (reactive != null)
-                disposibles.Add(reactive.Subscribe(x =>
+          foreach (var reactive in item.GetReactiveProperties(Scope, element, null, scope))
+          {
+            if (reactive != null)
+              disposibles.Add(reactive.Subscribe(x =>
+              {
+                var sa = element.Entity.GetAddon<StyleAddon>();
+                switch (item.Type)
                 {
-                  var sa = element.Entity.GetAddon<StyleAddon>();
-                  switch (item.Type)
-                  {
-                    case StyleAttribute.StyleItemType.Basic:
-                      prop.SetValue(sa.Style, item.GetValue(Scope, element, null, scope));
-                      break;
-                    case StyleAttribute.StyleItemType.Hover:
-                      sa.HoverStyle ??= new ChildStyle();
-                      prop.SetValue(sa.HoverStyle, item.GetValue(Scope, element, null, scope));
-                      break;
-                  }
-                  element.Entity.Update(sa);
+                  case StyleAttribute.StyleItemType.Basic:
+                    item.Set(sa.Style, item.GetValue(Scope, element, null, scope));
+                    break;
+                  case StyleAttribute.StyleItemType.Hover:
+                    sa.HoverStyle ??= new ChildStyle();
+                    item.Set(sa.HoverStyle, item.GetValue(Scope, element, null, scope));
+                    break;
+                }
+                element.Entity.Update(sa);
 
-                  // Any style can change size or look, layout coalesces requests so this runs at most once a frame
-                  TriggerUIUpdate();
-                }));
-            }
+                // Any style can change size or look, layout coalesces requests so this runs at most once a frame
+                TriggerUIUpdate();
+              }));
           }
         }
 
