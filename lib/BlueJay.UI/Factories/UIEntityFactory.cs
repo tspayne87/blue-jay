@@ -119,6 +119,18 @@ namespace BlueJay.UI.Factories
     }
 
     /// <inheritdoc />
+    public void SetText(IEntity entity, string text)
+    {
+      var ta = entity.GetAddon<TextAddon>();
+      if (ta.Text == text)
+        return;
+
+      ta.Text = text;
+      entity.Update(ta);
+      _layout.RequestTextUpdate(entity);
+    }
+
+    /// <inheritdoc />
     public void RemoveUIEntity(IEntity entity)
     {
       if (entity.Contains<LineageAddon>())

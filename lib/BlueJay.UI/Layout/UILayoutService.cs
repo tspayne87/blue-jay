@@ -172,6 +172,11 @@ namespace BlueJay.UI.Layout
     private readonly HashSet<IEntity> _dirty = new HashSet<IEntity>();
 
     /// <summary>
+    /// Text elements whose text changed since the last update, refitted on their own when their size stays the same
+    /// </summary>
+    private readonly HashSet<IEntity> _textChanged = new HashSet<IEntity>();
+
+    /// <summary>
     /// The size of the last layout request
     /// </summary>
     private Size? _size;
@@ -407,8 +412,81 @@ namespace BlueJay.UI.Layout
     /// </summary>
     public void Update()
     {
+      if (_textChanged.Count > 0)
+        UpdateTexts();
+
       if (_requested)
         Run(_size ?? new Size(_screen.Width, _screen.Height));
+    }
+
+    /// <summary>
+    /// Asks for a text element to be refitted after its text changed. When the new text keeps the element the same size,
+    /// only the text is refitted and placed, nothing else in its tree is laid out; otherwise its tree is laid out
+    /// </summary>
+    /// <param name="element">The text element whose text changed</param>
+    public void RequestTextUpdate(IEntity element)
+    {
+      if (!_allDirty)
+        _textChanged.Add(element);
+    }
+
+    /// <summary>
+    /// Refits the changed texts that keep their element's size, and asks for a layout of the trees of the ones that do not
+    /// </summary>
+    private void UpdateTexts()
+    {
+      foreach (var element in _textChanged)
+      {
+        // A layout that is coming anyway fits the text too
+        if (_allDirty)
+          break;
+
+        var root = RootOf(element);
+        if (_dirty.Contains(root))
+          continue;
+        if (!TryRefitText(element))
+          _dirty.Add(root);
+      }
+      _textChanged.Clear();
+    }
+
+    /// <summary>
+    /// Refits and places the text of an element in its current bounds, the same way a layout would. Gives up when the
+    /// element was never laid out, when its size can depend on its text and the new text needs a different height, or
+    /// when anything else makes it unsure
+    /// </summary>
+    /// <param name="element">The text element whose text changed</param>
+    /// <returns>Will return false when its tree needs a layout instead</returns>
+    private bool TryRefitText(IEntity element)
+    {
+      if (!element.Active || element.Layer != UIStatic.LayerName
+        || !element.TryGetAddon<TextAddon>(out _) || !element.TryGetAddon<StyleAddon>(out var sa)
+        || !element.TryGetAddon<LineageAddon>(out var la) || la.Children.Count > 0
+        || !element.TryGetAddon<BoundsAddon>(out var ba))
+        return false;
+
+      var style = sa.CurrentStyle;
+      var bounds = ba.Bounds;
+
+      // Stretched elements count their text height towards their parent's content height before they stretch
+      if (bounds.Width <= 0 || style.HeightTemplate == HeightTemplate.Stretch)
+        return false;
+
+      var padding = style.Padding ?? Padding.Zero;
+      var hasFont = UIFont.TryResolve(element, _fonts, out var font);
+      var fitted = UITextRenderer.Fit(element, bounds.Width, padding, hasFont, font, out var size);
+
+      // Without a set height the element is as tall as its text, see MeasureText and MeasureContentHeight
+      if (style.Height == null && style.HeightPercentage == null)
+      {
+        var height = fitted.Length > 0 ? (int)Math.Ceiling(size.Y) + padding.TopBottom : padding.TopBottom;
+        if (height != bounds.Height)
+          return false;
+      }
+
+      UITextRenderer.Place(element, fitted, size, hasFont, font, padding, element.GetStyle(x => x.TextColor) ?? Color.Black,
+        element.GetStyle(x => x.TextAlign) ?? TextAlign.Center, bounds.Width, bounds.Height);
+      return true;
     }
 
     /// <summary>

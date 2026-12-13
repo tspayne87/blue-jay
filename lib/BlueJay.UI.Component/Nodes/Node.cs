@@ -57,7 +57,49 @@ namespace BlueJay.UI.Component.Nodes
     /// <summary>
     /// Helper method to get all the event attributes found in the attributes
     /// </summary>
-    public IEnumerable<EventAttribute> EventAttributes => Attributes.Where(x => x is EventAttribute).Cast<EventAttribute>();
+    public IEnumerable<EventAttribute> EventAttributes => Known.Events;
+
+    /// <summary>
+    /// The attributes this node looks up for every element it builds, found once instead of searched for every element
+    /// </summary>
+    private sealed class KnownAttributes
+    {
+      public readonly int Count;
+      public readonly ForAttribute? For;
+      public readonly IfAttribute? If;
+      public readonly RefAttribute? Ref;
+      public readonly StyleAttribute? Style;
+      public readonly EventAttribute[] Events;
+
+      public KnownAttributes(List<UIElementAttribute> attributes)
+      {
+        Count = attributes.Count;
+        var events = new List<EventAttribute>();
+        foreach (var attribute in attributes)
+        {
+          switch (attribute)
+          {
+            case ForAttribute f: For ??= f; break;
+            case IfAttribute i: If ??= i; break;
+            case RefAttribute r: Ref ??= r; break;
+            case StyleAttribute s: Style ??= s; break;
+            case EventAttribute e: events.Add(e); break;
+          }
+        }
+        Events = events.ToArray();
+      }
+    }
+
+    /// <summary>
+    /// The found attributes, worked out again when attributes are added
+    /// </summary>
+    private KnownAttributes? _known;
+
+    /// <summary>
+    /// The attributes this node looks up for every element it builds
+    /// </summary>
+    private KnownAttributes Known
+      => _known != null && _known.Count == Attributes.Count ? _known : (_known = new KnownAttributes(Attributes));
 
     /// <summary>
     /// The node scope that exists for this node
@@ -177,10 +219,9 @@ namespace BlueJay.UI.Component.Nodes
     /// <exception cref="ArgumentNullException">Will return this if the instatiated component could not be found</exception>
     private void GenerateUI(Style style, UIEntity? parent = null, Dictionary<string, object>? scope = null)
     {
-      var forAttribute = Attributes.FirstOrDefault(x => x is ForAttribute) as ForAttribute;
-      var ifAttribute = Attributes.FirstOrDefault(x => x is IfAttribute) as IfAttribute;
-      var refAttribute = Attributes.FirstOrDefault(x => x is RefAttribute) as RefAttribute;
-      var eventAttributes = Attributes.Select(x => x as EventAttribute).Where(x => x != null).ToList();
+      var known = Known;
+      var forAttribute = known.For;
+      var ifAttribute = known.If;
 
       if (ifAttribute != null && forAttribute != null)
         throw new ArgumentException("Both if and for attributes cannot be on same element"); // TODO: Figure out a good way to have both for and if attributes working
@@ -513,7 +554,7 @@ namespace BlueJay.UI.Component.Nodes
     /// <param name="entities">The list of entities that were created and needs to be bound</param>
     private void BindRefs(UIComponent component, List<UIEntity> entities)
     {
-      var refAttr = Attributes.FirstOrDefault(x => x is RefAttribute);
+      var refAttr = Known.Ref;
       if (refAttr != null)
       {
         var refField = Scope.ComponentType.GetField(refAttr.Name);
@@ -568,9 +609,7 @@ namespace BlueJay.UI.Component.Nodes
       if (element.ScopeKey == null)
         throw new ArgumentNullException("Component");
 
-      var styleAttribute = Attributes
-        .Select(x => x as StyleAttribute)
-        .FirstOrDefault(x => x != null);
+      var styleAttribute = Known.Style;
 
       var component = Scope[element.ScopeKey.Value];
       if (styleAttribute != null)

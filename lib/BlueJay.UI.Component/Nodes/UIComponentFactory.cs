@@ -29,7 +29,7 @@ namespace BlueJay.UI.Component.Nodes
     /// <returns>Will return the new component</returns>
     /// <exception cref="ArgumentException">Thrown when the type is not a component</exception>
     public UIComponent Create(Type type)
-      => ActivatorUtilities.CreateInstance(_provider, type) as UIComponent
+      => ComponentTypeInfo.Of(type).Create(_provider, null) as UIComponent
         ?? throw new ArgumentException($"{type.Name} is not a UIComponent", nameof(type));
   }
 }

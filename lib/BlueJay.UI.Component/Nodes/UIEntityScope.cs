@@ -19,9 +19,7 @@ namespace BlueJay.UI.Component.Nodes
     /// </summary>
     public void AttachProviders(UIComponent component)
     {
-      var members = component.GetType().GetMembers()
-        .Where(x => x.GetCustomAttribute<ProvideAttribute>() != null);
-      foreach (var member in members)
+      foreach (var (member, delegateType) in ComponentTypeInfo.Of(component.GetType()).Providers)
       {
         switch (member.MemberType)
         {
@@ -37,14 +35,8 @@ namespace BlueJay.UI.Component.Nodes
             break;
           case MemberTypes.Method:
             var method = member as MethodInfo;
-            if (method != null)
-            {
-              var parameters = method.GetParameters().Select(x => x.ParameterType).ToList();
-              parameters.Add(method.ReturnType);
-
-              var funcType = parameters.ToFuncType();
-              this[method.Name] = Delegate.CreateDelegate(funcType, component, method);
-            }
+            if (method != null && delegateType != null)
+              this[method.Name] = Delegate.CreateDelegate(delegateType, component, method);
             break;
         }
       }
@@ -56,10 +48,7 @@ namespace BlueJay.UI.Component.Nodes
     /// </summary>
     public void BindInjections(UIComponent component)
     {
-      var members = component.GetType().GetMembers()
-        .Where(x => x.GetCustomAttribute<InjectAttribute>() != null);
-
-      foreach (var member in members)
+      foreach (var member in ComponentTypeInfo.Of(component.GetType()).Injections)
       {
         if (ContainsKey(member.Name))
         {

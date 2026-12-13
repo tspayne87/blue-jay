@@ -75,9 +75,7 @@ namespace BlueJay.UI.Component.Nodes
     /// </returns>
     private IEnumerable<IDisposable> BindProps(Guid currentScope, Guid newScope, Dictionary<string, object>? scope)
     {
-      var fields = Scope.ComponentType.GetFields()
-        .Select(x => new { Field = x, Prop = x.GetCustomAttribute<PropAttribute>() })
-        .Where(x => x.Prop != null);
+      var fields = ComponentTypeInfo.Of(Scope.ComponentType).Props;
 
       var prev = Scope[currentScope];
       var curr = Scope[newScope];
@@ -86,28 +84,28 @@ namespace BlueJay.UI.Component.Nodes
       foreach (var item in fields)
       {
         var attr = GetExpressionAttribute(item.Field.Name, prev);
-        if (attr != null && item.Prop != null)
+        if (attr != null)
         {
           var value = attr.Callback(prev, null, scope);
           switch (item.Prop.Binding)
           {
             case PropBinding.None:
-              SetValue(item.Field, curr, value);
+              SetValue(item, curr, value);
               break;
             case PropBinding.OneWay:
               {
-                SetValue(item.Field, curr, value);
+                SetValue(item, curr, value);
                 foreach (var reactive in attr.ReactiveProperties(prev, null, scope))
                 {
                   if (reactive == null)
                     continue;
-                  disposables.Add(reactive.Subscribe(x => SetValue(item.Field, curr, attr.Callback(prev, null, scope))));
+                  disposables.Add(reactive.Subscribe(x => SetValue(item, curr, attr.Callback(prev, null, scope))));
                 }
               }
               break;
             case PropBinding.TwoWay:
               {
-                SetValue(item.Field, curr, value);
+                SetValue(item, curr, value);
 
                 var reactives = attr.ReactiveProperties(prev, null, scope);
                 var valueTo = item.Field.GetValue(curr);
@@ -127,7 +125,7 @@ namespace BlueJay.UI.Component.Nodes
                     if (reactive == null)
                       continue;
 
-                    disposables.Add(reactive.Subscribe(x => SetValue(item.Field, curr, attr.Callback(prev, null, scope))));
+                    disposables.Add(reactive.Subscribe(x => SetValue(item, curr, attr.Callback(prev, null, scope))));
                   }
                 }
               }
@@ -162,15 +160,15 @@ namespace BlueJay.UI.Component.Nodes
     /// <param name="field">The field being set</param>
     /// <param name="component">The object that the field exists on</param>
     /// <param name="value">The value to set to the field that the component is on</param>
-    private void SetValue(FieldInfo field, UIComponent component, object? value)
+    private void SetValue((FieldInfo Field, PropAttribute Prop, bool IsReactive) prop, UIComponent component, object? value)
     {
-      if (typeof(IReactiveProperty).IsAssignableFrom(field.FieldType))
+      if (prop.IsReactive)
       {
-        SetReactiveValue(field.GetValue(component), value);
+        SetReactiveValue(prop.Field.GetValue(component), value);
       }
       else
       {
-        field.SetValue(component, value);
+        prop.Field.SetValue(component, value);
       }
     }
 
@@ -181,7 +179,7 @@ namespace BlueJay.UI.Component.Nodes
     /// <param name="value">The value we want to set to the reactive value</param>
     private void SetReactiveValue(object? obj, object? value)
     {
-      obj?.GetType().GetProperty("Value")?.SetValue(obj, value);
+      ComponentTypeInfo.SetReactiveValue(obj, value);
     }
   }
 }

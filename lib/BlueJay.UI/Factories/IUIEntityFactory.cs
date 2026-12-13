@@ -80,5 +80,13 @@ namespace BlueJay.UI.Factories
     /// </remarks>
     /// <param name="entity">The element to remove</param>
     void RemoveUIEntity(IEntity entity);
+
+    /// <summary>
+    /// Changes the text of a text element. When the new text keeps the element the same size (a counter or a score in a
+    /// fixed or unchanged size box) only that text is refitted, nothing else is laid out again
+    /// </summary>
+    /// <param name="entity">The text element</param>
+    /// <param name="text">The new text</param>
+    void SetText(IEntity entity, string text);
   }
 }

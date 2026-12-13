@@ -50,10 +50,8 @@ namespace BlueJay.UI.Component.Nodes
         {
           callbacks.Add(prop.Subscribe(evt =>
           {
-            var ta = entity.GetAddon<TextAddon>();
-            ta.Text = _textCallback(component, null, scope) as string ?? string.Empty;
-            entity.Update(ta);
-            TriggerUIUpdate(entity);
+            // Only refits this text when it keeps the element's size, otherwise lays out its tree
+            Scope.Services.Entities.SetText(entity, _textCallback(component, null, scope) as string ?? string.Empty);
           }));
         }
       }
