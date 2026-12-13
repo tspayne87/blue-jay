@@ -16,14 +16,14 @@ namespace BlueJay.Shared.Games.Layer
     /// <summary>
     /// Creates a top entity
     /// </summary>
-    /// <param name="provider">The provider to add an entity to</param>
+    /// <param name="entities">The entities of the view</param>
     /// <param name="size">The size of the entity</param>
     /// <param name="position">The position of the entity</param>
     /// <param name="color">The color of the entity</param>
     /// <returns>Will return the generated entity</returns>
-    public static IEntity AddTopEntity(this IServiceProvider provider, Size size, Vector2 position, Color color)
+    public static IEntity AddTopEntity(this IEntityCollection entities, Size size, Vector2 position, Color color)
     {
-      var entity = provider.AddEntity("top", 10);
+      var entity = entities.Add(entities.Create(), "top", 10);
       entity.Add(new SizeAddon(size));
       entity.Add(new PositionAddon(position));
       entity.Add(new ColorAddon(color));
@@ -35,14 +35,14 @@ namespace BlueJay.Shared.Games.Layer
     /// <summary>
     /// Creates a bottom entity
     /// </summary>
-    /// <param name="provider">The provider to add an entity to</param>
+    /// <param name="entities">The entities of the view</param>
     /// <param name="size">The size of the entity</param>
     /// <param name="position">The position of the entity</param>
     /// <param name="color">The color of the entity</param>
     /// <returns>Will return the generated entity</returns>
-    public static IEntity AddBottomEntity(this IServiceProvider provider, Size size, Vector2 position, Color color)
+    public static IEntity AddBottomEntity(this IEntityCollection entities, Size size, Vector2 position, Color color)
     {
-      var entity = provider.AddEntity("bottom", 0);
+      var entity = entities.Add(entities.Create(), "bottom", 0);
       entity.Add(new SizeAddon(size));
       entity.Add(new PositionAddon(position));
       entity.Add(new ColorAddon(color));

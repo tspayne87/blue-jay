@@ -26,18 +26,15 @@ namespace BlueJay.Component.System.Test
       var mockEvents = new Mock<IEventQueue>();
       var entity = new Entity(mockEvents.Object);
 
-      mockService.Setup(x => x.GetService(typeof(ILayers)))
-        .Returns(mockLayers.Object);
-      mockService.Setup(x => x.GetService(typeof(IEventQueue)))
-        .Returns(mockEvents.Object);
+      // The helpers go through the view's entity collection, which adds to the layers (the layers set Entity.Layer)
+      mockService.Setup(x => x.GetService(typeof(IEntityCollection)))
+        .Returns(new EntityCollection(mockEvents.Object, mockLayers.Object));
 
       var newEntity = mockService.Object.AddEntity(layer, weight);
-      Assert.Equal(layer, newEntity.Layer);
       mockLayers.Verify(x => x.Add(newEntity, layer, weight));
+      Assert.NotEqual(0, newEntity.Id);
 
-      Assert.Empty(entity.Layer);
       mockService.Object.AddEntity(entity, layer, weight);
-      Assert.Equal(layer, entity.Layer);
       mockLayers.Verify(x => x.Add(entity, layer, weight));
     }
 

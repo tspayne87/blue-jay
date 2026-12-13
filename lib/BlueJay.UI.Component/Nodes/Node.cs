@@ -94,8 +94,8 @@ namespace BlueJay.UI.Component.Nodes
     public Node(NodeScope scope, List<UIElementAttribute> attributes)
     {
       Scope = scope;
-      _screen = Scope.ServiceProvider.GetRequiredService<IScreenViewport>();
-      _eventQueue = Scope.ServiceProvider.GetRequiredService<IEventQueue>();
+      _screen = scope.Services.Screen;
+      _eventQueue = scope.Services.Events;
 
       UIEntities = null;
       // The attributes come from a shared template, the node gets its own list since component elements add to it
@@ -132,7 +132,7 @@ namespace BlueJay.UI.Component.Nodes
     /// <param name="disposables">The disposables that were generated to update the entity that was created</param>
     /// <returns>Will return a created UIEntity based on the entity and disposables</returns>
     protected UIEntity CreateUIElement(IEntity entity, List<IDisposable>? disposables = null)
-      => ActivatorUtilities.CreateInstance<UIEntity>(Scope.ServiceProvider, [entity, this, disposables ?? new List<IDisposable>()]);
+      => new UIEntity(Scope.Services.Entities, this, entity, disposables ?? new List<IDisposable>());
 
     /// <summary>
     /// Internal method meant to generate the UI and bind various elements to the UI element that is returned
@@ -373,34 +373,34 @@ namespace BlueJay.UI.Component.Nodes
           switch (evt.Name)
           {
             case "Select":
-              result.Add(Scope.ServiceProvider.AddEventListener<SelectEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
+              result.Add(_eventQueue.AddEventListener<SelectEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
               break;
             case "Blur":
-              result.Add(Scope.ServiceProvider.AddEventListener<BlurEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
+              result.Add(_eventQueue.AddEventListener<BlurEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
               break;
             case "Focus":
-              result.Add(Scope.ServiceProvider.AddEventListener<FocusEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
+              result.Add(_eventQueue.AddEventListener<FocusEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
               break;
             case "KeyboardUp":
-              result.Add(Scope.ServiceProvider.AddEventListener<KeyboardUpEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
+              result.Add(_eventQueue.AddEventListener<KeyboardUpEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
               break;
             case "MouseDown":
-              result.Add(Scope.ServiceProvider.AddEventListener<MouseDownEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
+              result.Add(_eventQueue.AddEventListener<MouseDownEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
               break;
             case "MouseMove":
-              result.Add(Scope.ServiceProvider.AddEventListener<MouseMoveEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
+              result.Add(_eventQueue.AddEventListener<MouseMoveEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
               break;
             case "MouseUp":
-              result.Add(Scope.ServiceProvider.AddEventListener<MouseUpEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
+              result.Add(_eventQueue.AddEventListener<MouseUpEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
               break;
             case "Hover":
-              result.Add(Scope.ServiceProvider.AddEventListener<HoverEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
+              result.Add(_eventQueue.AddEventListener<HoverEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
               break;
             case "MouseEnter":
-              result.Add(Scope.ServiceProvider.AddEventListener<MouseEnterEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
+              result.Add(_eventQueue.AddEventListener<MouseEnterEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
               break;
             case "MouseLeave":
-              result.Add(Scope.ServiceProvider.AddEventListener<MouseLeaveEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
+              result.Add(_eventQueue.AddEventListener<MouseLeaveEvent>(x => InvokeEvent(element, evt, scope, x), evt.IsGlobal ? null : element.Entity));
               break;
           }
         }

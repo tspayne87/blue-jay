@@ -41,7 +41,7 @@ namespace BlueJay.UI.Component.Nodes
       var component = Scope[parent.ScopeKey.Value];
 
       var data = _textCallback(component, null, scope) as string ?? string.Empty;
-      var entity = Scope.ServiceProvider.AddText(data, style, parent?.Entity);
+      var entity = Scope.Services.Entities.AddText(data, style, parent?.Entity);
       var callbacks = new List<IDisposable>();
       foreach (var callback in _reactiveProperties)
       {

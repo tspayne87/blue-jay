@@ -50,9 +50,9 @@ namespace BlueJay.Shared.Games.Breakout.Systems
     private readonly IQuery _entities;
 
     /// <summary>
-    /// The current service provider
+    /// The entities of the view, used to remove broken blocks
     /// </summary>
-    private readonly IServiceProvider _provider;
+    private readonly IEntityCollection _collection;
 
     /// <summary>
     /// Constructor is meant to inject various items to be used in this system
@@ -62,8 +62,9 @@ namespace BlueJay.Shared.Games.Breakout.Systems
     /// <param name="eventQueue">The event queue we want to dispatch events too</param>
     /// <param name="service">The current service that keeps track of the game</param>
     /// <param name="entities">The entities that we want to process in this system</param>
+    /// <param name="collection">The entities of the view, used to remove broken blocks</param>
     public BallSystem(GraphicsDevice graphics, IEventQueue eventQueue, BreakoutGameService service,
-    IQuery<BoundsAddon, VelocityAddon, BallActiveAddon> entities, IServiceProvider provider, IQuery query)
+    IQuery<BoundsAddon, VelocityAddon, BallActiveAddon> entities, IEntityCollection collection, IQuery query)
     {
       _entities = entities.WhereLayer(LayerNames.BallLayer);
       _blockQuery = query.WhereLayer(LayerNames.BlockLayer);
@@ -71,7 +72,7 @@ namespace BlueJay.Shared.Games.Breakout.Systems
       _graphics = graphics;
       _eventQueue = eventQueue;
       _service = service;
-      _provider = provider;
+      _collection = collection;
     }
 
     /// <inheritdoc />
@@ -169,7 +170,7 @@ namespace BlueJay.Shared.Games.Breakout.Systems
               }
 
               // Remove the block from the screen since the ball has hit it
-              _provider.RemoveEntity(block);
+              _collection.Remove(block);
               _service.Score += bi.Score;
               if (blocks.Count == 1)
               {

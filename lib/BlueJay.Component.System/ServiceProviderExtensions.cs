@@ -11,11 +11,6 @@ namespace BlueJay.Component.System
   public static class ServiceProviderExtensions
   {
     /// <summary>
-    /// The next id to be used for the entity
-    /// </summary>
-    private static long _nextId = 0;
-
-    /// <summary>
     /// Method is meant to add an entity to the entity collection and use DI to build out the object so that
     /// services and other DI components can be injected properly into the class
     /// </summary>
@@ -25,9 +20,8 @@ namespace BlueJay.Component.System
     /// <returns>Will return the entity that was created and added to the collection</returns>
     public static IEntity AddEntity(this IServiceProvider provider, string layer = "", int weight = 0)
     {
-      var entity = ActivatorUtilities.CreateInstance<Entity>(provider);
-      entity.Id = Interlocked.Increment(ref _nextId);
-      return provider.AddEntity(entity, layer, weight);
+      var entities = provider.GetRequiredService<IEntityCollection>();
+      return entities.Add(entities.Create(), layer, weight);
     }
 
     /// <summary>
@@ -40,13 +34,7 @@ namespace BlueJay.Component.System
     /// <param name="weight">The current weight of the layer being added</param>
     /// <returns>Will return the entity that was created and added to the collection</returns>
     public static IEntity AddEntity(this IServiceProvider provider, IEntity entity, string layer = "", int weight = 0)
-    {
-      if (entity is Entity concrete)
-        concrete.Layer = layer;
-      provider.GetRequiredService<ILayers>()
-        .Add(entity, layer, weight);
-      return entity;
-    }
+      => provider.GetRequiredService<IEntityCollection>().Add(entity, layer, weight);
 
     /// <summary>
     /// Method is meant to move an entity that has already been added into a different layer
@@ -70,8 +58,7 @@ namespace BlueJay.Component.System
     /// <param name="entity">The entity we would like to remove</param>
     public static void RemoveEntity(this IServiceProvider provider, IEntity entity)
     {
-      if (provider.GetRequiredService<ILayers>().Remove(entity))
-        entity.Dispose();
+      provider.GetRequiredService<IEntityCollection>().Remove(entity);
     }
 
     /// <summary>
@@ -81,21 +68,7 @@ namespace BlueJay.Component.System
     /// <param name="provider">The service provider we will use to find the collection and build out the object with</param>
     /// <param name="layer">The layer to update the sort order for</param>
     public static void UpdateEntitySort(this IServiceProvider provider, string layer = "")
-    {
-      var collection = provider.GetRequiredService<ILayers>();
-      if (collection.Contains(layer))
-      {
-        collection[layer]!.UpdateSort();
-        return;
-      }
-
-      if (string.IsNullOrWhiteSpace(layer))
-      {
-        foreach (var l in collection)
-          l.UpdateSort();
-        return;
-      }
-    }
+      => provider.GetRequiredService<IEntityCollection>().UpdateSort(layer);
 
     /// <summary>
     /// Method is meant to remove all entities from the system or a specific layer
@@ -103,30 +76,7 @@ namespace BlueJay.Component.System
     /// <param name="provider">The service provider we will use to find the collection and build out the object with</param>
     /// <param name="layer">The layer to remove data from</param>
     public static void ClearEntities(this IServiceProvider provider, string? layer = null)
-    {
-      var collection = provider.GetRequiredService<ILayers>();
-      List<IEntity> removed;
-      if (string.IsNullOrWhiteSpace(layer))
-      {
-        removed = new List<IEntity>();
-        foreach (var l in collection)
-          removed.AddRange(l);
-        collection.Clear();
-      }
-      else if (collection.Contains(layer))
-      {
-        removed = new List<IEntity>(collection[layer]!);
-        collection.Clear(layer);
-      }
-      else
-      {
-        return;
-      }
-
-      // Dispose after clearing so an entity's dispose can not see a half cleared collection
-      foreach (var entity in removed)
-        entity.Dispose();
-    }
+      => provider.GetRequiredService<IEntityCollection>().Clear(layer);
 
     /// <summary>
     /// Add a global sprit font

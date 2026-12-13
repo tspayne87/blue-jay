@@ -12,11 +12,11 @@ namespace BlueJay.Shared.Games.Breakout.Factories
     /// <summary>
     /// Factory is meant to create a paddle entity and add addons to it
     /// </summary>
-    /// <param name="provider">The service provider we need to add the entities and systems to</param>
+    /// <param name="entities">The entities of the view</param>
     /// <returns>The entity that was created</returns>
-    public static IEntity AddPaddle(this IServiceProvider provider)
+    public static IEntity AddPaddle(this IEntityCollection entities)
     {
-      var entity = provider.AddEntity(LayerNames.PaddleLayer);
+      var entity = entities.Add(entities.Create(), LayerNames.PaddleLayer);
       entity.Add(new BoundsAddon(50, 250, 0, 20));
       entity.Add(new TypeAddon(EntityType.Paddle));
       return entity;

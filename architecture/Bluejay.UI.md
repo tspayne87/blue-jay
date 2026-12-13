@@ -12,6 +12,8 @@ Elements can be added into each other and need to know about their children as w
 - Elements are entities on the `UI` layer with a `LineageAddon` for the parent and children.
 - Add them with `AddContainer`, `AddText` and `AddUITexture`.
 - Remove them with `RemoveUIEntity`. It removes the children as well, detaches the element from its parent, clears focus and pointer capture, and disposes the nine patch background the UI generated. Textures loaded from content are left to the content manager.
+- All of these live on `IUIEntityFactory` (scoped, registered by `AddUI()`). Classes take it in their constructor; the `IServiceProvider` extensions of the same names are shortcuts to it for view setup code.
+- `AddUI()` only uses `TryAdd`, so calling it more than once is safe. The nine patch renderer draws through `IGraphicsDeviceContainer`, so tests with the mock game can build the UI services.
 - An inactive element is `display: none`: it takes no grid cell and no height.
 
 ## Styles

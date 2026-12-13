@@ -22,5 +22,6 @@ Systems are added to a view with `provider.AddSystem<T>()` and removed with `pro
 `IDeltaService.Delta` is the milliseconds since the last frame as a `float`, taken from `GameTime.ElapsedGameTime.TotalMilliseconds`. Use it for anything that moves or counts down so the game behaves the same at any frame rate.
 
 ## Rules
+- Classes get their services through their constructor and never look them up from `IServiceProvider`. The provider is only used by the `IServiceProvider` extension shortcuts, by view and game setup (`ConfigureProvider`), and to create objects whose constructor also takes runtime arguments (`ActivatorUtilities`, as with systems, views, layers and UI components).
 - The game, views and event queue run on the main thread only.
 - `ComponentSystemGame` registers itself as both its own type and `Game`, so libraries that do not reference this project can still check `Game.IsActive`.

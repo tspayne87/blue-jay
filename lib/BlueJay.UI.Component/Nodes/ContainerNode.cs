@@ -19,7 +19,7 @@ namespace BlueJay.UI.Component.Nodes
     /// <inheritdoc />
     protected override List<UIEntity>? AddEntity(Style style, UIEntity? parent, Dictionary<string, object>? scope)
     {
-      return new List<UIEntity>() { CreateUIElement(Scope.ServiceProvider.AddContainer(style, null, parent?.Entity)) };
+      return new List<UIEntity>() { CreateUIElement(Scope.Services.Entities.AddContainer(style, null, parent?.Entity)) };
     }
   }
 }

@@ -4,7 +4,8 @@ This project is meant to build on top of what was done in the BlueJay.UI framewo
 ## JayTML
 JayTML is a very basic idea of an xlm parser that will create all the elements from the BlueJay.UI framework and bind the component given to it so that it can react to changes on the fly.
 
-- `AddComponentUI()` on the service collection is required. It registers the template cache.
+- `AddComponentUI()` on the service collection is required. It registers the template cache and the node services, and calls `AddUI()`.
+- **Nodes get their services through their scope.** Nodes are built per use with `new`, so they cannot have services injected. Instead the view's `NodeServices` (scoped) is injected once with the element factory, event queue, screen, content manager and component factory, and every `NodeScope` carries it. Components are created by `UIComponentFactory`, the one place that builds objects through the service provider, since a component's type is only known from its template.
 - **Each template is parsed once.** Parsing a template lexes it and compiles its expressions. That result does not depend on the component instance, since the compiled expressions take the component as a parameter. `JayTMLTemplateCache`, a singleton, keeps the parsed element tree per component type and template. Every use of a component builds only its own nodes and scope from it.
   - Elements hold no instance state. Nodes copy their attribute lists, and styles written where a component is used are merged into a copy of its root's style attribute, so one use never changes another.
 - **Styles need no reflection while building.** Each style item gets a setter delegate when the template is parsed. Nine patches are made once per texture and shared by every element that uses them.

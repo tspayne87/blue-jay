@@ -53,7 +53,7 @@ namespace BlueJay.UI.Component
     /// <returns>Will return a node that can be generate and attach to underlining UI entities</returns>
     public static INode? ParseJayTML(this IServiceProvider provider, string xml, Type componentType)
     {
-      return ParseJayTML(provider, xml, componentType, new NodeScope(provider, componentType));
+      return ParseJayTML(provider, xml, componentType, new NodeScope(provider.GetRequiredService<NodeServices>(), componentType));
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ namespace BlueJay.UI.Component
     internal static INode? ParseJayTML(this IServiceProvider provider, Type componentType, NodeScope? scope = null)
     {
       var element = provider.GetRequiredService<JayTMLTemplateCache>().Get(componentType);
-      return element?.GenerateShadowTree(scope ?? new NodeScope(provider, componentType));
+      return element?.GenerateShadowTree(scope ?? new NodeScope(provider.GetRequiredService<NodeServices>(), componentType));
     }
 
     /// <summary>

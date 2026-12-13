@@ -23,7 +23,7 @@ namespace BlueJay.Shared.Games.Breakout.EventListeners
     /// <summary>
     /// The current service provider
     /// </summary>
-    private readonly IServiceProvider _provider;
+    private readonly IEntityCollection _entities;
 
     /// <summary>
     /// The game service that is meant to process the different states of the game
@@ -39,12 +39,12 @@ namespace BlueJay.Shared.Games.Breakout.EventListeners
     /// Constructor is meant to inject various items to be used in this system
     /// </summary>
     /// <param name="layerCollection">The layer collection that has all the entities in the game at the moment</param>
-    /// <param name="provider">The service provider we will use to add a new ball from</param>
+    /// <param name="entities">The entities of the view</param>
     /// <param name="service">The game service meant to update the UI based on the different items</param>
     /// <param name="contentManager">The content manager ment to load textures and other content types</param>
-    public LostBallEventListener(IServiceProvider provider, BreakoutGameService service, IContentManagerContainer contentManager, IQuery query)
+    public LostBallEventListener(IEntityCollection entities, BreakoutGameService service, IContentManagerContainer contentManager, IQuery query)
     {
-      _provider = provider;
+      _entities = entities;
       _service = service;
       _contentManager = contentManager;
       _query = query.WhereLayer(LayerNames.BallLayer);
@@ -60,13 +60,13 @@ namespace BlueJay.Shared.Games.Breakout.EventListeners
       var ball = _query.FirstOrDefault();
       if (ball != null)
       {
-        _provider.RemoveEntity(ball);
+        _entities.Remove(ball);
         var spawnBall = _service.Balls - 1 >= 0;
         _service.Balls--;
 
         if (spawnBall)
         {
-          _provider.AddBall(_contentManager.Load<ITexture2DContainer>("Circle"));
+          _entities.AddBall(_contentManager.Load<ITexture2DContainer>("Circle"));
         }
       }
     }

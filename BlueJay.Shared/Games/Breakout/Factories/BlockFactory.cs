@@ -14,12 +14,12 @@ namespace BlueJay.Shared.Games.Breakout.Factories
     /// Factory method is meant to create a block entity and add addons to that
     /// entity for processing in the game
     /// </summary>
-    /// <param name="provider">The service provider we need to add the entities and systems to</param>
+    /// <param name="entities">The entities of the view</param>
     /// <param name="index">The index this block should be set as</param>
     /// <returns>The entity that was created</returns>
-    public static IEntity AddBlock(this IServiceProvider provider, int index)
+    public static IEntity AddBlock(this IEntityCollection entities, int index)
     {
-      var entity = provider.AddEntity(LayerNames.BlockLayer);
+      var entity = entities.Add(entities.Create(), LayerNames.BlockLayer);
       entity.Add(new BoundsAddon(Rectangle.Empty));
       entity.Add(new TypeAddon(EntityType.Block));
       entity.Add(new BlockIndexAddon(index));

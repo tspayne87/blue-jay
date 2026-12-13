@@ -1,4 +1,6 @@
-﻿using BlueJay.Common.Systems;
+using Microsoft.Extensions.DependencyInjection;
+using BlueJay.Component.System.Interfaces;
+using BlueJay.Common.Systems;
 using BlueJay.Core;
 using BlueJay.Shared.Components;
 using BlueJay.Shared.Games.Layer;
@@ -31,8 +33,9 @@ namespace BlueJay.Shared.Views
       serviceProvider.AddUIRenderSystems();
       serviceProvider.AddSystem<RenderingSystem>();
 
-      serviceProvider.AddTopEntity(new Size(100, 50), new Vector2(200, 200), Color.Blue);
-      serviceProvider.AddBottomEntity(new Size(120, 70), new Vector2(190, 190), Color.Green);
+      var entities = serviceProvider.GetRequiredService<IEntityCollection>();
+      entities.AddTopEntity(new Size(100, 50), new Vector2(200, 200), Color.Blue);
+      entities.AddBottomEntity(new Size(120, 70), new Vector2(190, 190), Color.Green);
 
       serviceProvider.AttachComponent<LayoutViewComponent>();
     }

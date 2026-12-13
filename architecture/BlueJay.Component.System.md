@@ -19,6 +19,8 @@ Entities are a collection of addons that exist in the system, this is the bridge
 # Layers
 Every entity lives in exactly one layer, layers are drawn and updated in weight order. The layer is set when the entity is added and can only change through `provider.MoveEntity(entity, layer)`, so the layer collection always knows where an entity is. `RemoveEntity` and `ClearEntities` dispose the entities they remove.
 
+`IEntityCollection` (scoped, one per view) creates, adds, removes, clears and re-sorts entities. Classes such as systems and event listeners take it in their constructor. The `IServiceProvider` extensions (`AddEntity`, `MoveEntity`, `RemoveEntity`, `ClearEntities`, `UpdateEntitySort`) are shortcuts to it for view setup code that already holds the provider.
+
 Adding an entity to a layer, moving it and removing it (one at a time or by clearing) send a `LayerChangeEvent` with the previous and current layer (null when there is none). Like `ActiveChangeEvent` it is targeted at the entity, sent right away, and only made when something listens for it. Systems that keep their own view of a layer use these two events instead of walking the layer every frame; the UI layout does this.
 
 # Queries

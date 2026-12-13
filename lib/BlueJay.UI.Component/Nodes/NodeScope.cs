@@ -1,5 +1,4 @@
 ﻿using BlueJay.UI.Component.Attributes;
-using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
 namespace BlueJay.UI.Component.Nodes
@@ -21,9 +20,9 @@ namespace BlueJay.UI.Component.Nodes
     private readonly Type _uiComponentType;
 
     /// <summary>
-    /// The current service provider meant to build out ui components
+    /// The services the nodes of this view use
     /// </summary>
-    private readonly IServiceProvider _serviceProvider;
+    private readonly NodeServices _services;
 
     /// <summary>
     /// The children that have been attached to this scope
@@ -53,27 +52,27 @@ namespace BlueJay.UI.Component.Nodes
     public Type ComponentType => _uiComponentType;
 
     /// <summary>
-    /// The internal service provider to get injectable classes from
+    /// The services the nodes of this view use
     /// </summary>
-    public IServiceProvider ServiceProvider => _serviceProvider;
+    public NodeServices Services => _services;
 
     /// <summary>
     /// Creates a root node for the node scope
     /// </summary>
-    /// <param name="serviceProvider">The service provider that will be used to create the UI Component</param>
+    /// <param name="services">The services the nodes of this view use</param>
     /// <param name="uiComponentType">The UI component that needs to be set for this scope</param>
-    public NodeScope(IServiceProvider serviceProvider, Type uiComponentType)
-      : this(serviceProvider, uiComponentType, null) { }
+    public NodeScope(NodeServices services, Type uiComponentType)
+      : this(services, uiComponentType, null) { }
 
     /// <summary>
     /// Creates a node scope and attaches a parent to it
     /// </summary>
-    /// <param name="serviceProvider">The service provider that will be used to create the UI Component</param>
+    /// <param name="services">The services the nodes of this view use</param>
     /// <param name="uiComponentType">The UI component that needs to be set for this scope</param>
     /// <param name="parent">The parent for this cope</param>
-    private NodeScope(IServiceProvider serviceProvider, Type uiComponentType, NodeScope? parent)
+    private NodeScope(NodeServices services, Type uiComponentType, NodeScope? parent)
     {
-      _serviceProvider = serviceProvider;
+      _services = services;
       _uiComponentType = uiComponentType;
       _parent = parent;
       _children = new List<NodeScope>();
@@ -88,9 +87,7 @@ namespace BlueJay.UI.Component.Nodes
     public Guid GenerateComponent(Guid? parentScope)
     {
       var scopeKey = Guid.NewGuid();
-      var obj = ActivatorUtilities.CreateInstance(_serviceProvider, _uiComponentType) as UIComponent;
-      if (obj == null)
-        throw new ArgumentNullException(nameof(_uiComponentType));
+      var obj = _services.Components.Create(_uiComponentType);
 
       if (parentScope != null)
         obj.Parent = _uiComponents[parentScope.Value];
@@ -105,7 +102,7 @@ namespace BlueJay.UI.Component.Nodes
     /// <returns>Will return the child scope for the parent</returns>
     public NodeScope AddChild(Type uiComponentType)
     {
-      var scope = new NodeScope(_serviceProvider, uiComponentType, this);
+      var scope = new NodeScope(_services, uiComponentType, this);
       _children.Add(scope);
       return scope;
     }

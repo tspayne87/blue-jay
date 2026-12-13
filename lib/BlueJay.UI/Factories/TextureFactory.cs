@@ -1,11 +1,5 @@
-﻿using BlueJay.Common.Addons;
-using BlueJay.Component.System.Interfaces;
-using BlueJay.Core.Container;
-using BlueJay.UI.Addons;
-using BlueJay.Utils;
+﻿using BlueJay.Component.System.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 
 namespace BlueJay.UI.Factories
 {
@@ -20,24 +14,7 @@ namespace BlueJay.UI.Factories
     /// <param name="parent">The current parent this texture should be bound too</param>
     /// <returns>Will return the configured ui texture entity</returns>
     public static IEntity AddUITexture(this IServiceProvider provider, UITextureOptions options, Style? style = null, IEntity? parent = null)
-    {
-      var content = provider.GetRequiredService<IContentManagerContainer>();
-      var texture = content.Load<ITexture2DContainer>(options.AssetName);
-      var columns = Math.Max(options.Columns ?? 1, 1);
-      var rows = Math.Max(options.Rows ?? 1, 1);
-
-      // Work on a copy so the caller's style is left alone, and size the element to one frame of the sheet
-      style = UIFactoryHelper.Copy(style);
-      style.Width = texture.Width / columns;
-      style.Height = texture.Height / rows;
-      style.NinePatch = null;
-      style.BackgroundColor = null;
-
-      var entity = UIFactoryHelper.AddUIAddons(provider.AddUIEntity(parent), parent, style, null, texture);
-      entity.Add(new FrameAddon(options.FrameCount ?? 1, options.FrameTickAmount ?? 0, options.Frame ?? 0, options.StartingFrame));
-      entity.Add(new SpriteSheetAddon(columns, rows));
-      return entity;
-    }
+      => provider.GetRequiredService<IUIEntityFactory>().AddUITexture(options, style, parent);
   }
 
   public class UITextureOptions

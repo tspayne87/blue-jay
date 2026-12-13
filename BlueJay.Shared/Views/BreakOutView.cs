@@ -1,4 +1,5 @@
-﻿using BlueJay.Shared.Games.Breakout;
+using BlueJay.Component.System.Interfaces;
+using BlueJay.Shared.Games.Breakout;
 using BlueJay.Shared.Games.Breakout.EventListeners;
 using BlueJay.Shared.Games.Breakout.Factories;
 using BlueJay.Shared.Games.Breakout.Systems;
@@ -59,7 +60,7 @@ namespace BlueJay.Shared.Views
       serviceProvider.AddEventListener<TouchUpEventListener, TouchUpEvent>();
 
       // Add Game Entities
-      serviceProvider.AddPaddle();
+      serviceProvider.GetRequiredService<IEntityCollection>().AddPaddle();
 
       // Add UI Component
       serviceProvider.AttachComponent<BreakoutViewComponent>();

@@ -88,7 +88,7 @@ namespace BlueJay.UI.Component.Nodes
           Rows = rowsAttr,
           Frame = frameAttr,
         };
-        var entity = Scope.ServiceProvider.AddUITexture(options, style, parent?.Entity);
+        var entity = Scope.Services.Entities.AddUITexture(options, style, parent?.Entity);
         return new List<UIEntity>() { CreateUIElement(entity) };
       }
       throw new Exception();

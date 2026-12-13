@@ -13,17 +13,17 @@ namespace BlueJay.UI.Component.Events.EventListeners
   internal class UpdateNodeWeightEventListener : EventListener<UpdateNodeWeight>
   {
     /// <summary>
-    /// The service provider we will use to find the collection and build out the object with
+    /// The entities of the view, the UI layer is sorted again by the new weights
     /// </summary>
-    private readonly IServiceProvider _provider;
+    private readonly IEntityCollection _entities;
 
     /// <summary>
     /// Constructor to build out the event listener
     /// </summary>
-    /// <param name="provider">The service provider we will use to find the collection and build out the object with</param>
-    public UpdateNodeWeightEventListener(IServiceProvider provider)
+    /// <param name="entities">The entities of the view</param>
+    public UpdateNodeWeightEventListener(IEntityCollection entities)
     {
-      _provider = provider;
+      _entities = entities;
     }
 
     /// <inheritdoc />
@@ -46,7 +46,7 @@ namespace BlueJay.UI.Component.Events.EventListeners
       }
 
       // Update the order based on the weight given
-      _provider.UpdateEntitySort(UIStatic.LayerName);
+      _entities.UpdateSort(UIStatic.LayerName);
     }
 
     public IEnumerable<IEntity> GetEntities(Node node)

@@ -7,6 +7,7 @@ using BlueJay.Common.Events.Mouse;
 using BlueJay.Common.Events.Touch;
 using BlueJay.Common.Systems;
 using BlueJay.UI.Addons;
+using BlueJay.UI.Factories;
 using BlueJay.UI.Events.EventListeners;
 using BlueJay.UI.Layout;
 using BlueJay.UI.Rendering;
@@ -33,21 +34,7 @@ namespace BlueJay.UI
     /// <param name="provider">The service provider we will use to find the collection and build out the object with</param>
     /// <returns>Will return the entity that was created and added to the collection</returns>
     public static IEntity AddUIEntity(this IServiceProvider provider, IEntity? parent = null)
-    {
-      var entity = provider.AddEntity(UIStatic.LayerName, 15);
-
-      // Add this item as a child to the parent
-      if (parent != null)
-      {
-        var la = parent.GetAddon<LineageAddon>();
-        la.Children.Add(entity);
-        parent.Update(la);
-      }
-
-      entity.Add(new LineageAddon(parent));
-      entity.Add(new LayoutAddon());
-      return entity;
-    }
+      => provider.GetRequiredService<IUIEntityFactory>().AddUIEntity(parent);
 
     /// <summary>
     /// Method is meant to add a ui entity to the entity collection and use DI to build out the object so that
@@ -57,21 +44,7 @@ namespace BlueJay.UI
     /// <param name="entity">The current created entity we need to add</param>
     /// <returns></returns>
     public static IEntity AddUIEntity(this IServiceProvider provider, IEntity entity, IEntity? parent = null)
-    {
-      provider.AddEntity(entity, UIStatic.LayerName, 15);
-
-      // Add this item as a child to the parent
-      if (parent != null)
-      {
-        var la = parent.GetAddon<LineageAddon>();
-        la.Children.Add(entity);
-        parent.Update(la);
-      }
-
-      entity.Add(new LineageAddon(parent));
-      entity.Add(new LayoutAddon());
-      return entity;
-    }
+      => provider.GetRequiredService<IUIEntityFactory>().AddUIEntity(entity, parent);
 
     /// <summary>
     /// Method is meant to remove a ui entity and all of its children, detaching it from its parent's lineage,
@@ -83,41 +56,7 @@ namespace BlueJay.UI
     /// <param name="provider">The service provider we will use to find the collection</param>
     /// <param name="entity">The ui entity we want to remove</param>
     public static void RemoveUIEntity(this IServiceProvider provider, IEntity entity)
-    {
-      if (entity.Contains<LineageAddon>())
-      {
-        var la = entity.GetAddon<LineageAddon>();
-
-        // Copy the children since each child removes itself from this list
-        foreach (var child in la.Children.ToArray())
-          provider.RemoveUIEntity(child);
-
-        if (la.Parent != null && la.Parent.Contains<LineageAddon>())
-        {
-          var pla = la.Parent.GetAddon<LineageAddon>();
-          pla.Children.Remove(entity);
-          la.Parent.Update(pla);
-        }
-      }
-
-      // The only textures the UI makes itself are cached nine patch backgrounds, images and sprites belong to the content
-      if (entity.TryGetAddon<LayoutAddon>(out var layout) && layout.Background != null)
-      {
-        layout.DisposeBackground();
-        entity.Update(layout);
-      }
-
-      var service = provider.GetService<UIService>();
-      if (service != null && service.FocusedEntity == entity)
-        service.FocusedEntity = null;
-      if (service != null && service.PointerCapture == entity)
-        service.ReleasePointerCapture();
-
-      // Stop drawing and hit testing it right away, the next layout would drop it anyway
-      provider.GetService<UILayoutService>()?.Forget(entity);
-
-      provider.RemoveEntity(entity);
-    }
+      => provider.GetRequiredService<IUIEntityFactory>().RemoveUIEntity(entity);
 
     /// <summary>
     /// Method is meant to add all the UI systems in their correct orders

@@ -1,5 +1,5 @@
 ﻿using BlueJay.Component.System.Interfaces;
-using BlueJay.UI.Addons;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueJay.UI.Factories
 {
@@ -17,11 +17,7 @@ namespace BlueJay.UI.Factories
     /// <param name="parent">The parent of the text</param>
     /// <returns>Will return the text entity</returns>
     public static IEntity AddText(this IServiceProvider provider, string text, Style? style = null, IEntity? parent = null)
-    {
-      var entity = UIFactoryHelper.AddUIAddons(provider.AddUIEntity(parent), parent, style, null);
-      entity.Add(new TextAddon(text));
-      return entity;
-    }
+      => provider.GetRequiredService<IUIEntityFactory>().AddText(text, style, parent);
 
     /// <summary>
     /// Method is meant to turn an entity that was already created into a text element
@@ -33,10 +29,6 @@ namespace BlueJay.UI.Factories
     /// <param name="parent">The parent of the text</param>
     /// <returns>Will return the text entity</returns>
     public static IEntity AddText(this IServiceProvider provider, IEntity entity, string text, Style? style = null, IEntity? parent = null)
-    {
-      UIFactoryHelper.AddUIAddons(provider.AddUIEntity(entity, parent), parent, style, null);
-      entity.Add(new TextAddon(text));
-      return entity;
-    }
+      => provider.GetRequiredService<IUIEntityFactory>().AddText(entity, text, style, parent);
   }
 }

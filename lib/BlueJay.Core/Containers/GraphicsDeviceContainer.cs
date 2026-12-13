@@ -10,11 +10,6 @@ namespace BlueJay.Core.Containers
   internal class GraphicsDeviceContainer : IGraphicsDeviceContainer
   {
     /// <summary>
-    /// The Service provider to create instances from
-    /// </summary>
-    private readonly IServiceProvider _serviceProvider;
-
-    /// <summary>
     /// The graphics device meant to build textures from
     /// </summary>
     private readonly GraphicsDevice _graphicsDevice;
@@ -27,11 +22,9 @@ namespace BlueJay.Core.Containers
     /// <summary>
     /// Constructor meant to inject various services into the graphics device container
     /// </summary>
-    /// <param name="serviceProvider">The Service provider to create instances from</param>
     /// <param name="graphicsDevice">The graphics device meant to build textures from</param>
-    public GraphicsDeviceContainer(IServiceProvider serviceProvider, GraphicsDevice graphicsDevice)
+    public GraphicsDeviceContainer(GraphicsDevice graphicsDevice)
     {
-      _serviceProvider = serviceProvider;
       _graphicsDevice = graphicsDevice;
     }
 

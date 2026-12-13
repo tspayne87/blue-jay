@@ -1,4 +1,5 @@
 ﻿using BlueJay.Component.System.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueJay.UI.Factories
 {
@@ -16,7 +17,7 @@ namespace BlueJay.UI.Factories
     /// <param name="parent">The parent of the container</param>
     /// <returns>Will return the container entity</returns>
     public static IEntity AddContainer(this IServiceProvider provider, Style? style = null, ChildStyle? hoverStyle = null, IEntity? parent = null)
-      => UIFactoryHelper.AddUIAddons(provider.AddUIEntity(parent), parent, style, hoverStyle);
+      => provider.GetRequiredService<IUIEntityFactory>().AddContainer(style, hoverStyle, parent);
 
     /// <summary>
     /// Method is meant to turn an entity that was already created into a container for a collection of nodes
@@ -28,6 +29,6 @@ namespace BlueJay.UI.Factories
     /// <param name="parent">The parent of the container</param>
     /// <returns>Will return the container entity</returns>
     public static IEntity AddContainer(this IServiceProvider provider, IEntity entity, Style? style = null, ChildStyle? hoverStyle = null, IEntity? parent = null)
-      => UIFactoryHelper.AddUIAddons(provider.AddUIEntity(entity, parent), parent, style, hoverStyle);
+      => provider.GetRequiredService<IUIEntityFactory>().AddContainer(entity, style, hoverStyle, parent);
   }
 }

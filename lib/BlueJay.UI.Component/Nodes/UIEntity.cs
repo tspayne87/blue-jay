@@ -1,6 +1,7 @@
 ﻿using BlueJay.Component.System;
 using BlueJay.Component.System.Interfaces;
 using BlueJay.UI.Addons;
+using BlueJay.UI.Factories;
 
 namespace BlueJay.UI.Component.Nodes
 {
@@ -12,9 +13,9 @@ namespace BlueJay.UI.Component.Nodes
   internal class UIEntity : IDisposable
   {
     /// <summary>
-    /// The service provider meant to remove entities from the system
+    /// Removes the entity from the view when this element is disposed, null for elements without an entity
     /// </summary>
-    private readonly IServiceProvider? _serviceProvider;
+    private readonly IUIEntityFactory? _entities;
 
     /// <summary>
     /// The stored entity for the UIElement
@@ -129,12 +130,13 @@ namespace BlueJay.UI.Component.Nodes
     /// <summary>
     /// Basic constructor to build out the UI element
     /// </summary>
+    /// <param name="entities">Removes the entity from the view when this element is disposed</param>
     /// <param name="node">The current node this element was generated from</param>
     /// <param name="entity">The current entity owned by this ui element</param>
     /// <param name="disposables">The list of listeners we want to dispose of when this element is disposed, this is mainly connections to reactive properties</param>
-    public UIEntity(IServiceProvider provider, Node node, IEntity entity, List<IDisposable> disposables)
+    public UIEntity(IUIEntityFactory entities, Node node, IEntity entity, List<IDisposable> disposables)
     {
-      _serviceProvider = provider;
+      _entities = entities;
 
       Node = node;
       _entity = entity;
@@ -178,8 +180,8 @@ namespace BlueJay.UI.Component.Nodes
             child.Dispose();
 
           // Detaches from the parent lineage, clears focus and disposes generated textures before removing
-          if (_serviceProvider != null && Entity != null)
-            _serviceProvider.RemoveUIEntity(Entity);
+          if (_entities != null && Entity != null)
+            _entities.RemoveUIEntity(Entity);
 
           foreach (var item in Disposables)
             item.Dispose();

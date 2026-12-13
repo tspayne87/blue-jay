@@ -23,6 +23,7 @@ namespace BlueJay.Component.System
 
         // Add Scoped 
         .AddScoped<ILayers, Layers>()
+        .AddScoped<IEntityCollection, EntityCollection>()
 
         // Add Transient
         .AddTransient<IQuery, AllQuery>()

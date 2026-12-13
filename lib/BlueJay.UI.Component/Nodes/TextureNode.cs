@@ -49,9 +49,9 @@ namespace BlueJay.UI.Component.Nodes
       if (parent == null || !parent.ScopeKey.HasValue)
         throw new ArgumentNullException("Component");
 
-      var content = Scope.ServiceProvider.GetRequiredService<IContentManagerContainer>();
+      var content = Scope.Services.Content;
       var component = Scope[parent.ScopeKey.Value];
-      var entity = Scope.ServiceProvider.AddUITexture(GetOptions(component, scope), style, parent?.Entity);
+      var entity = Scope.Services.Entities.AddUITexture(GetOptions(component, scope), style, parent?.Entity);
       var callbacks = new List<IDisposable>();
 
       foreach (var attribute in _attributes)

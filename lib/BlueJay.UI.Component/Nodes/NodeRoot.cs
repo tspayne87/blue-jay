@@ -29,8 +29,7 @@ namespace BlueJay.UI.Component.Nodes
       if (parent != null && parent.ScopeKey != null)
         BindProps(parent.ScopeKey.Value, scopeKey, scope);
 
-      var eventQueue = Scope.ServiceProvider.GetRequiredService<IEventQueue>();
-      eventQueue.Timeout(() => {
+      Scope.Services.Events.Timeout(() => {
         if (Scope.ContainsKey(scopeKey))
           Scope[scopeKey].Mounted();
       });

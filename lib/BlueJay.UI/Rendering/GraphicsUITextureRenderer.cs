@@ -2,7 +2,6 @@ using BlueJay.Core;
 using BlueJay.Core.Container;
 using BlueJay.Core.Containers;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 
 namespace BlueJay.UI.Rendering
 {
@@ -14,7 +13,7 @@ namespace BlueJay.UI.Rendering
     /// <summary>
     /// The current graphic device we are working with
     /// </summary>
-    private readonly GraphicsDevice _graphics;
+    private readonly IGraphicsDeviceContainer _graphics;
 
     /// <summary>
     /// The sprite batch used to draw into the render targets
@@ -26,7 +25,7 @@ namespace BlueJay.UI.Rendering
     /// </summary>
     /// <param name="graphics">The current graphic device we are working with</param>
     /// <param name="batch">The sprite batch used to draw into the render targets</param>
-    public GraphicsUITextureRenderer(GraphicsDevice graphics, ISpriteBatchContainer batch)
+    public GraphicsUITextureRenderer(IGraphicsDeviceContainer graphics, ISpriteBatchContainer batch)
     {
       _graphics = graphics;
       _batch = batch;
@@ -35,7 +34,7 @@ namespace BlueJay.UI.Rendering
     /// <inheritdoc />
     public ITexture2DContainer RenderBackground(NinePatch? ninePatch, Color? color, int width, int height)
     {
-      var target = new RenderTarget2D(_graphics, width, height);
+      var target = _graphics.CreateRenderTarget2D(width, height);
       _graphics.SetRenderTarget(target);
       _graphics.Clear(Color.Transparent);
       _batch.Begin();
@@ -45,7 +44,7 @@ namespace BlueJay.UI.Rendering
         _batch.DrawRectangle(width, height, Vector2.Zero, color.Value);
       _batch.End();
       _graphics.SetRenderTarget(null);
-      return ((Texture2D)target).AsContainer();
+      return target.AsTexture2DContainer();
     }
   }
 }
