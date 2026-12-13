@@ -11,5 +11,5 @@ MonoGame's graphics classes can not be created without a graphics device, so Blu
 - `Camera` (`ICamera`) turns a position and zoom into a transform, cached until either changes, and converts between screen and world positions.
 - `DeltaService` (`IDeltaService`) holds the milliseconds since the last frame.
 - `TextureFont` draws text from a texture laid out in rows and columns of letters, letters are found in either case.
-- `NinePatch` splits a texture into nine equal pieces so it can be stretched without stretching its corners.
+- `NinePatch` splits a texture into nine equal pieces so it can be stretched without stretching its corners. `ISpriteBatchContainer` draws it two ways: `DrawNinePatch` tiles the edges and middle (one draw per tile), and `DrawStretchedNinePatch` stretches them (nine draws at any size). `NinePatch.GetStretchedPieces` works out the stretched pieces, shrinking the corners when the area is smaller than two of them.
 - `Size`, `RectangleHelper`, `RectangleExtensions`, `ColorExtensions`, `RandomExtensions` and `MathUtils` are small value helpers. `MathUtils` was named `MathHelper` but clashed with MonoGame's `MathHelper`, the old name is kept as obsolete for now.

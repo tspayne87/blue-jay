@@ -17,8 +17,9 @@ namespace BlueJay.UI.Layout
   /// tree order (parents before children) and then runs ordered steps over that list: grid cells, widths, style heights, text,
   /// content heights (children before parents), stretch, percentage heights again, then positions. Every step is linear in
   /// the number of elements: work shared by siblings (stretch, row tops) is done once per parent. Text is not drawn here, only
-  /// placed for <see cref="Systems.UIRenderingSystem"/>; the only texture layout makes is a nine patch background, and only
-  /// when its nine patch or size changed. Hover changes that only change colors skip the layout, see <see cref="Repaint"/>.
+  /// placed for <see cref="Systems.UIRenderingSystem"/>, which also draws backgrounds and nine patches straight from the
+  /// current style: layout makes no textures. Hover changes that only change how an element looks (colors, nine patch) skip
+  /// the layout, see <see cref="Repaint"/>.
   /// Element trees (each root with its descendants) do not affect each other, so a request that names an element lays out
   /// only that element's tree; the other trees keep their layout and only the draw order is rebuilt across all of them.
   /// A request without an element, or a new size, lays out every tree.
@@ -125,11 +126,6 @@ namespace BlueJay.UI.Layout
     private readonly IQuery _all;
 
     /// <summary>
-    /// The renderer used to create nine patch backgrounds
-    /// </summary>
-    private readonly IUITextureRenderer _renderer;
-
-    /// <summary>
     /// The font collection used to measure and draw text
     /// </summary>
     private readonly IFontCollection _fonts;
@@ -226,13 +222,11 @@ namespace BlueJay.UI.Layout
     /// Constructor to build out the layout service
     /// </summary>
     /// <param name="query">The query used to find the UI entities</param>
-    /// <param name="renderer">The renderer used to create nine patch backgrounds</param>
     /// <param name="fonts">The font collection used to measure text</param>
     /// <param name="screen">The screen, used for the layout size until a UIUpdateEvent gives one</param>
-    public UILayoutService(IQuery query, IUITextureRenderer renderer, IFontCollection fonts, IScreenViewport screen)
+    public UILayoutService(IQuery query, IFontCollection fonts, IScreenViewport screen)
     {
       _all = query.WhereLayer(UIStatic.LayerName).IncludeInactive();
-      _renderer = renderer;
       _fonts = fonts;
       _screen = screen;
     }
@@ -376,8 +370,8 @@ namespace BlueJay.UI.Layout
     }
 
     /// <summary>
-    /// If moving from one style to another can change the layout: anything but the text and background colors. Nine patches
-    /// count too, since their background is drawn during layout, and so does the z-index, since it decides the draw order
+    /// If moving from one style to another can change the layout: anything but the text color, the background color and the
+    /// nine patch, which are all read when drawing. The z-index counts, since it decides the draw order
     /// </summary>
     /// <param name="from">The style the element is showing</param>
     /// <param name="to">The style the element is about to show</param>
@@ -393,7 +387,6 @@ namespace BlueJay.UI.Layout
         || from.HorizontalAlign != to.HorizontalAlign
         || from.VerticalAlign != to.VerticalAlign
         || from.Position != to.Position
-        || !ReferenceEquals(from.NinePatch, to.NinePatch)
         || from.TextAlign != to.TextAlign
         || from.TextBaseline != to.TextBaseline
         || from.HeightTemplate != to.HeightTemplate
@@ -825,7 +818,7 @@ namespace BlueJay.UI.Layout
     }
 
     /// <summary>
-    /// Writes the layout to the entity, keeps its nine patch background in step and places its text
+    /// Writes the layout to the entity and places its text
     /// </summary>
     private void Commit(Node node)
     {
@@ -841,34 +834,11 @@ namespace BlueJay.UI.Layout
 
       var la = entity.TryGetAddon<LayoutAddon>(out var existing) ? existing : new LayoutAddon();
       la.GridPosition = node.Grid;
-      UpdateBackground(node, ref la);
       if (entity.Contains<LayoutAddon>()) entity.Update(la);
       else entity.Add(la);
 
       if (node.IsText)
         PlaceText(node);
-    }
-
-    /// <summary>
-    /// Keeps the cached nine patch texture in step with the style, plain background colors are drawn directly
-    /// </summary>
-    private void UpdateBackground(Node node, ref LayoutAddon la)
-    {
-      var ninePatch = node.Style.NinePatch;
-      var size = new Point(node.Width, node.Height);
-      if (ninePatch == null || size.X <= 0 || size.Y <= 0)
-      {
-        la.DisposeBackground();
-        return;
-      }
-
-      if (la.Background != null && la.BackgroundNinePatch == ninePatch && la.BackgroundSize == size)
-        return;
-
-      la.DisposeBackground();
-      la.Background = _renderer.RenderBackground(ninePatch, null, size.X, size.Y);
-      la.BackgroundNinePatch = ninePatch;
-      la.BackgroundSize = size;
     }
 
     /// <summary>

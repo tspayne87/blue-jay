@@ -197,23 +197,35 @@ namespace BlueJay.UI.Test
     }
 
     [Fact]
-    public void GraphicsMemoryHeldByTheUI()
+    public void TheUIHoldsNoTexturesOfItsOwn()
     {
-      // Screen sized, so the numbers match a real game: every texture the UI made itself is counted at 4 bytes a pixel
+      // Text and nine patches are drawn straight from their font and patch texture, so laying out at screen size makes
+      // no texture for any element. Only images and sprites hold one, and those come from the content
       BuildPanels();
+      Layout();
+      foreach (var cell in Provider.GetRequiredService<UILayoutService>().DrawOrder.Where(x => !x.Contains<BlueJay.UI.Addons.TextAddon>()).Take(50).ToList())
+      {
+        var sa = cell.GetAddon<BlueJay.UI.Addons.StyleAddon>();
+        sa.Style.NinePatch = NinePatch();
+        cell.Update(sa);
+      }
       Layout(1280, 720);
 
       var layout = Provider.GetRequiredService<UILayoutService>();
-      long text = 0, backgrounds = 0;
-      foreach (var entity in layout.DrawOrder)
-      {
-        if (entity.Contains<BlueJay.UI.Addons.TextAddon>() && entity.TryGetAddon<BlueJay.Common.Addons.TextureAddon>(out var ta) && ta.Texture != null)
-          text += (long)ta.Texture.Width * ta.Texture.Height * 4;
-        if (entity.TryGetAddon<BlueJay.UI.Addons.LayoutAddon>(out var la) && la.Background != null)
-          backgrounds += (long)la.Background.Width * la.Background.Height * 4;
-      }
-      _output.WriteLine($"{layout.DrawOrder.Count} elements at 1280x720: text textures {text / 1024.0 / 1024.0:0.00} MB, nine patch backgrounds {backgrounds / 1024.0 / 1024.0:0.00} MB");
-      Assert.Equal(0, text);
+      var textures = layout.DrawOrder.Count(x => x.TryGetAddon<BlueJay.Common.Addons.TextureAddon>(out var ta) && ta.Texture != null);
+      _output.WriteLine($"{layout.DrawOrder.Count} elements at 1280x720, 50 of them with a nine patch: {textures} textures held by elements");
+      Assert.Equal(0, textures);
+    }
+
+    /// <summary>
+    /// A 27 x 27 nine patch with a mock texture
+    /// </summary>
+    private static BlueJay.Core.NinePatch NinePatch()
+    {
+      var texture = new global::Moq.Mock<BlueJay.Core.Container.ITexture2DContainer>();
+      texture.Setup(x => x.Width).Returns(27);
+      texture.Setup(x => x.Height).Returns(27);
+      return new BlueJay.Core.NinePatch(texture.Object);
     }
 
     [Fact]

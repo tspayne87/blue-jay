@@ -50,11 +50,15 @@ namespace BlueJay.UI.Systems
         var bounds = entity.GetAddon<BoundsAddon>().Bounds;
         var style = entity.GetAddon<StyleAddon>().CurrentStyle;
 
-        // Nine patches are cached as a texture since they take many draw calls, plain colors are a single rectangle
-        if (entity.TryGetAddon<LayoutAddon>(out var la) && la.Background != null)
-          _batch.Draw(la.Background, position, Color.White);
-        else if (style.NinePatch == null && style.BackgroundColor != null && bounds.Width > 0 && bounds.Height > 0)
-          _batch.DrawRectangle(bounds.Width, bounds.Height, position, style.BackgroundColor.Value);
+        // A nine patch is nine stretched draws from its texture, a plain color is a single rectangle. Both come from the
+        // current style, so a hover that swaps them needs no layout
+        if (bounds.Width > 0 && bounds.Height > 0)
+        {
+          if (style.NinePatch != null)
+            _batch.DrawStretchedNinePatch(style.NinePatch, bounds.Width, bounds.Height, position, Color.White);
+          else if (style.BackgroundColor != null)
+            _batch.DrawRectangle(bounds.Width, bounds.Height, position, style.BackgroundColor.Value);
+        }
 
         var tc = entity.GetAddon<TextureAddon>();
         if (tc.Texture != null)

@@ -151,6 +151,18 @@ namespace BlueJay.Core.Containers
     void DrawNinePatch(NinePatch ninePatch, int width, int height, Vector2 position, Color color);
 
     /// <summary>
+    /// Method is meant to draw a rectangle from a nine patch in nine draws: the corners keep their size, the edges and the
+    /// middle stretch. It looks the same as <see cref="DrawNinePatch"/> for patches whose edges and middle do not change
+    /// along their length, and costs nine draws at any size instead of one per tile
+    /// </summary>
+    /// <param name="ninePatch">The nine patch that should be used when processing</param>
+    /// <param name="width">The width of the rectangle that should be drawn</param>
+    /// <param name="height">The height of the rectangle that should be drawn</param>
+    /// <param name="position">The position of the rectangle</param>
+    /// <param name="color">The color of the rectangle</param>
+    void DrawStretchedNinePatch(NinePatch ninePatch, int width, int height, Vector2 position, Color color);
+
+    /// <summary>
     /// Method is meant to draw a line from point a to point b
     /// </summary>
     /// <param name="pointA">The first point to draw a line from</param>

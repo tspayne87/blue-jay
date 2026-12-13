@@ -5,7 +5,6 @@ using BlueJay.Events.Interfaces;
 using BlueJay.Moq;
 using BlueJay.UI.Component;
 using BlueJay.UI.Events;
-using BlueJay.UI.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
 
@@ -13,7 +12,7 @@ namespace BlueJay.UI.Test
 {
   /// <summary>
   /// Base for UI tests: a mock game with the UI services and layout listeners added, an 8x8 texture font named
-  /// "Default" (every character is 8 pixels wide and 8 tall) and a fake renderer
+  /// "Default" (every character is 8 pixels wide and 8 tall)
   /// </summary>
   public abstract class UITestBase : IDisposable
   {
@@ -26,11 +25,6 @@ namespace BlueJay.UI.Test
     /// The mock game
     /// </summary>
     protected MockComponentSystemGame Game { get; }
-
-    /// <summary>
-    /// The fake renderer layout draws with
-    /// </summary>
-    internal FakeUITextureRenderer Renderer { get; } = new FakeUITextureRenderer();
 
     /// <summary>
     /// The scoped service provider of the game
@@ -47,9 +41,7 @@ namespace BlueJay.UI.Test
     /// </summary>
     protected UITestBase()
     {
-      // The fake is registered before AddUI, whose TryAdd then keeps it instead of the graphics device renderer
       Game = new MockComponentSystemGame(services => services
-        .AddSingleton<IUITextureRenderer>(Renderer)
         .AddUI()
         .AddComponentUI());
       Game.AddTextureFont("Default");

@@ -2,7 +2,7 @@
 The bluejay UI is meant to allow for quick and easy creation of UI elements for games.  It gives a collection of service privider extension methods meant to add entities with various components attached to them.  It also handles a very basic styling system that is meant to change how each element looks.  UI elements will act similarly to how the DOM works in the browser.
 
 ## Setup
-- `AddUI()` on the service collection registers the nine patch renderer, the `UIService` and the per-view layout and pointer services. It is required.
+- `AddUI()` on the service collection registers the `UIService` and the per-view layout, pointer and element factory services. It is required.
 - `AddUISystems()` adds layout, `AddUIRenderSystems()` draws the UI, and `AddUIMouseSupport()`, `AddUITouchSupport()` and `AddUIKeyboardSupport()` add input.
 - A view that shows UI needs `AddUIRenderSystems()`. The common `RenderingSystem` only draws an element's image or sprite, never its text, background or nine patch. Register the UI renderer after the game's renderers so the UI is drawn on top.
 
@@ -11,9 +11,9 @@ Elements can be added into each other and need to know about their children as w
 
 - Elements are entities on the `UI` layer with a `LineageAddon` for the parent and children.
 - Add them with `AddContainer`, `AddText` and `AddUITexture`.
-- Remove them with `RemoveUIEntity`. It removes the children as well, detaches the element from its parent, clears focus and pointer capture, and disposes the nine patch background the UI generated. Textures loaded from content are left to the content manager.
+- Remove them with `RemoveUIEntity`. It removes the children as well, detaches the element from its parent, and clears focus and pointer capture. The UI makes no textures of its own, so nothing is disposed: textures loaded from content (images, sprites, nine patches) are left to the content manager.
 - All of these live on `IUIEntityFactory` (scoped, registered by `AddUI()`). Classes take it in their constructor; the `IServiceProvider` extensions of the same names are shortcuts to it for view setup code.
-- `AddUI()` only uses `TryAdd`, so calling it more than once is safe. The nine patch renderer draws through `IGraphicsDeviceContainer`, so tests with the mock game can build the UI services.
+- `AddUI()` only uses `TryAdd`, so calling it more than once is safe. None of the UI services need a graphics device, so tests with the mock game can build them.
 - An inactive element is `display: none`: it takes no grid cell and no height.
 
 ## Styles
@@ -30,7 +30,7 @@ Layout is done by one service per view, `UILayoutService`.
 **When it runs.** A `UIUpdateEvent` only asks for a layout. The layout then runs at most once per frame, from `UILayoutSystem`, when one of these happened:
 - a layout was asked for;
 - an element was added, removed, shown or hidden;
-- the pointer started or stopped hovering an element whose hover style changes more than colors (sizes, padding, fonts, nine patch, z-index and the like);
+- the pointer started or stopped hovering an element whose hover style changes more than colors (sizes, padding, fonts, z-index and the like);
 - a reactive style binding in UI.Component changed.
 
 Nothing is checked each frame: added, removed, shown and hidden elements are reported by the core's `LayerChangeEvent` and `ActiveChangeEvent`, so a UI that does not change costs nothing. The first frame always lays out. An element removed in any way (`RemoveUIEntity` or the core's `RemoveEntity`) stops being drawn and hit tested right away.
@@ -55,20 +55,19 @@ It writes `BoundsAddon` (relative to the parent's content area) and `PositionAdd
 - The draw order is rebuilt across all trees only when a root was added, removed, shown or hidden, or when a laid out tree's elements or z-indexes changed. A text change in a small HUD tree next to a large menu costs about 0.01 ms instead of a full layout.
 
 Within a tree that is laid out, work is only redone when its inputs changed:
-- the text fit, when the text, width or font changes;
-- the nine patch texture, when the patch or size changes.
+- the text fit, when the text, width or font changes.
 
 Layout nodes are pooled and reused, so a layout makes almost no garbage.
 
 Layout does not draw text. It places it: the fitted text, its offset inside the element (after padding and `TextAlign`, on whole pixels), its inherited color and its font go on the `TextAddon` for the renderer.
 
-**Color only hover.** When hovering changes only colors, the mouse move listener calls `UILayoutService.Repaint` instead of asking for a layout. Background colors are read while drawing, and `Repaint` passes the new text color down to the text under the element. `UILayoutService.ChangesLayout` decides which it is.
+**Looks only hover.** When hovering changes only colors or the nine patch, the mouse move listener calls `UILayoutService.Repaint` instead of asking for a layout. Background colors and nine patches are read while drawing, and `Repaint` passes the new text color down to the text under the element. `UILayoutService.ChangesLayout` decides which it is.
 
 ## Rendering
 `UIRenderingSystem` draws in the layout's draw order: tree order, stably sorted by `ZIndex`. Each element draws its background, then its image or sprite, then its text. It draws with point sampling, so scaled texture fonts stay sharp.
 - A plain `BackgroundColor` is one rectangle per frame.
 - Text is drawn straight to the screen each frame from what layout placed. No element holds a texture for its text, and nothing has to be redrawn when the graphics device is reset.
-- Nine patches are drawn into a texture that is cached until the patch or size changes. `DrawNinePatch` tiles the middle and edges, so a large panel is thousands of quads: one cached texture is cheaper than drawing them every frame.
+- A nine patch is drawn straight from its texture each frame with `DrawStretchedNinePatch`: nine draws at any size. The corners keep their size, and the edges and middle stretch. With point sampling this looks the same as tiling for patches whose edges and middle do not change along their length (all the sample patches). A patch with a pattern along its edges would look stretched. No element holds a texture for its background, and nothing is lost when the graphics device is reset.
 
 ## Events
 The ui will mainly listen to interaction events like mouse clicks or touch presses as well as keyboard events.

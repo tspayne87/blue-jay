@@ -74,5 +74,75 @@ namespace BlueJay.Core
       Texture = texture;
       Break = new Point(Texture.Width / 3, Texture.Height / 3);
     }
+
+    /// <summary>
+    /// Works out the nine pieces of a stretched nine patch: the corners keep their size, the edges stretch along their length
+    /// and the middle stretches both ways. When the area is smaller than two corners, the corners shrink to fit and show
+    /// their outer part. Pieces with no area are left out
+    /// </summary>
+    /// <param name="width">The width of the area to fill</param>
+    /// <param name="height">The height of the area to fill</param>
+    /// <param name="position">The top left of the area to fill</param>
+    /// <param name="sources">Filled with the source rectangle of each piece, needs room for nine</param>
+    /// <param name="destinations">Filled with the destination rectangle of each piece, needs room for nine</param>
+    /// <returns>Will return how many pieces were written</returns>
+    public int GetStretchedPieces(int width, int height, Point position, Span<Rectangle> sources, Span<Rectangle> destinations)
+    {
+      if (sources.Length < 9) throw new ArgumentException("Needs room for nine pieces", nameof(sources));
+      if (destinations.Length < 9) throw new ArgumentException("Needs room for nine pieces", nameof(destinations));
+
+      Span<int> sourceX = stackalloc int[3];
+      Span<int> sourceWidth = stackalloc int[3];
+      Span<int> destX = stackalloc int[3];
+      Span<int> destWidth = stackalloc int[3];
+      Span<int> sourceY = stackalloc int[3];
+      Span<int> sourceHeight = stackalloc int[3];
+      Span<int> destY = stackalloc int[3];
+      Span<int> destHeight = stackalloc int[3];
+      Split(Break.X, Math.Max(width, 0), position.X, sourceX, sourceWidth, destX, destWidth);
+      Split(Break.Y, Math.Max(height, 0), position.Y, sourceY, sourceHeight, destY, destHeight);
+
+      var count = 0;
+      for (var row = 0; row < 3; ++row)
+      {
+        for (var col = 0; col < 3; ++col)
+        {
+          if (destWidth[col] <= 0 || destHeight[row] <= 0)
+            continue;
+
+          sources[count] = new Rectangle(sourceX[col], sourceY[row], sourceWidth[col], sourceHeight[row]);
+          destinations[count] = new Rectangle(destX[col], destY[row], destWidth[col], destHeight[row]);
+          count++;
+        }
+      }
+      return count;
+    }
+
+    /// <summary>
+    /// Splits one axis into its start corner, its stretched middle and its end corner
+    /// </summary>
+    private static void Split(int size, int length, int start, Span<int> sourceStart, Span<int> sourceLength, Span<int> destStart, Span<int> destLength)
+    {
+      // Corners keep their size unless two of them do not fit, then each takes half
+      var first = Math.Min(size, length / 2);
+      var last = Math.Min(size, length - first);
+      var middle = length - first - last;
+
+      sourceStart[0] = 0;
+      sourceLength[0] = first;
+      destStart[0] = start;
+      destLength[0] = first;
+
+      sourceStart[1] = size;
+      sourceLength[1] = size;
+      destStart[1] = start + first;
+      destLength[1] = middle;
+
+      // A shrunk end corner shows its outer part, so the outline still closes the shape
+      sourceStart[2] = (size * 3) - last;
+      sourceLength[2] = last;
+      destStart[2] = start + first + middle;
+      destLength[2] = last;
+    }
   }
 }

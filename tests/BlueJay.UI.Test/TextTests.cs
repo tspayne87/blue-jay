@@ -155,7 +155,6 @@ namespace BlueJay.UI.Test
       Layout();
 
       Assert.Null(text.GetAddon<TextureAddon>().Texture);
-      Assert.Empty(Renderer.BackgroundCalls);
     }
 
     [Fact]

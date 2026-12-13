@@ -28,7 +28,7 @@ namespace BlueJay.UI.Test
     }
 
     [Fact]
-    public void RemovingAParentRemovesItsChildrenAndBackground()
+    public void RemovingAParentRemovesItsChildrenAndLeavesTheNinePatchTexture()
     {
       var patch = new Mock<ITexture2DContainer>();
       patch.Setup(x => x.Width).Returns(9);
@@ -36,12 +36,12 @@ namespace BlueJay.UI.Test
       var root = Provider.AddContainer(new Style() { NinePatch = new BlueJay.Core.NinePatch(patch.Object), Height = 10, TextureFont = "Default" });
       Provider.AddText("Hi", parent: root);
       Layout();
-      var background = Assert.Single(Renderer.BackgroundCalls).Texture;
 
       Provider.RemoveUIEntity(root);
 
+      // The nine patch texture comes from the content and may be shared, so removing an element leaves it alone
       Assert.Empty(Provider.GetUIDebugStructureString());
-      background.Verify(x => x.Dispose(), Times.Once());
+      patch.Verify(x => x.Dispose(), Times.Never());
     }
 
     [Fact]

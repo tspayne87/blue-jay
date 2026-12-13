@@ -137,12 +137,7 @@ namespace BlueJay.UI.Factories
         }
       }
 
-      // The only textures the UI makes itself are cached nine patch backgrounds, images and sprites belong to the content
-      if (entity.TryGetAddon<LayoutAddon>(out var layout) && layout.Background != null)
-      {
-        layout.DisposeBackground();
-        entity.Update(layout);
-      }
+      // The UI makes no textures of its own, images and sprites belong to the content so they are not disposed here
 
       if (_ui.FocusedEntity == entity)
         _ui.FocusedEntity = null;

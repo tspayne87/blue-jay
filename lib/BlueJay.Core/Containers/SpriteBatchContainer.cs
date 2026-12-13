@@ -219,6 +219,16 @@ namespace BlueJay.Core.Containers
     }
 
     /// <inheritdoc />
+    public void DrawStretchedNinePatch(NinePatch ninePatch, int width, int height, Vector2 position, Color color)
+    {
+      Span<Rectangle> sources = stackalloc Rectangle[9];
+      Span<Rectangle> destinations = stackalloc Rectangle[9];
+      var count = ninePatch.GetStretchedPieces(width, height, position.ToPoint(), sources, destinations);
+      for (var i = 0; i < count; ++i)
+        Draw(ninePatch.Texture, destinations[i], sources[i], color, 0f, Vector2.Zero, SpriteEffects.None, 0f);
+    }
+
+    /// <inheritdoc />
     public void DrawNinePatch(NinePatch ninePatch, int width, int height, Vector2 position, Color color)
     {
       var innerHeight = height - (ninePatch.Break.Y * 2);
