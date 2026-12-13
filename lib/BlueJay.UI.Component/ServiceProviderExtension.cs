@@ -41,7 +41,7 @@ namespace BlueJay.UI.Component
     /// <param name="provider">The service provider to inject systems and event listeners into</param>
     public static void AddUIComponentSystems(this IServiceProvider provider)
     {
-      provider.AddEventListener<UpdateNodeWeightEventListener, UpdateNodeWeight>();
+      provider.AddEventListener<UpdateNodeOrderEventListener, UpdateNodeOrder>();
     }
 
     /// <summary>

@@ -78,11 +78,43 @@ namespace BlueJay.UI.Component.Nodes
       set
       {
         if (_parent != null)
+        {
           _parent.Children.Remove(this);
+          _parent._childrenVersion++;
+        }
 
         _parent = value;
         if (_parent != null)
+        {
           _parent.Children.Add(this);
+          _parent._childrenVersion++;
+        }
+      }
+    }
+
+    /// <summary>
+    /// Counts changes to <see cref="Children"/>, so a cached <see cref="TemplateIndex"/> knows when it is stale
+    /// </summary>
+    private int _childrenVersion;
+
+    /// <summary>
+    /// The cached template index and the parent's children version it was worked out at
+    /// </summary>
+    private (int Index, int Version)? _templateIndex;
+
+    /// <summary>
+    /// Where this node sits among its template siblings, -1 for a node without a parent. Cached, since elements are put in
+    /// template order often and templates rarely change
+    /// </summary>
+    public int TemplateIndex
+    {
+      get
+      {
+        if (_parent == null)
+          return -1;
+        if (_templateIndex is not { } cached || cached.Version != _parent._childrenVersion)
+          _templateIndex = cached = (_parent.Children.IndexOf(this), _parent._childrenVersion);
+        return cached.Index;
       }
     }
 
@@ -207,9 +239,10 @@ namespace BlueJay.UI.Component.Nodes
         if (parent?.ScopeKey == null)
           throw new ArgumentNullException("Component");
 
-        // The elements this loop shows for this parent, one list per item in item order. A node can be generated for many
-        // parents (one per item of an outer loop), so this belongs to this parent
+        // The elements this loop shows for this parent, one list per item in item order, and all of them in one list. A node
+        // can be generated for many parents (one per item of an outer loop), so these belong to this parent
         var rows = new List<List<UIEntity>>();
+        var shown = new List<UIEntity>();
 
         var process = (ReactiveEvent? evt) =>
         {
@@ -218,18 +251,23 @@ namespace BlueJay.UI.Component.Nodes
             throw new ArgumentNullException("Could not create for loop since value is not an IEnumerable");
 
           // A change to one item of the collection being looped over only touches that item's elements
-          if (!PatchRow(rows, evt, list, style, parent, scope, forAttribute.ScopeName))
+          if (!PatchRow(rows, shown, evt, list, style, parent, scope, forAttribute.ScopeName))
           {
             foreach (var row in rows)
               foreach (var item in row)
                 RemoveElement(item);
             rows.Clear();
+            shown.Clear();
 
             foreach (var item in list)
-              rows.Add(BuildAndAddEntity(style, parent, ItemScope(scope, forAttribute.ScopeName, item)));
+            {
+              var row = BuildAndAddEntity(style, parent, ItemScope(scope, forAttribute.ScopeName, item));
+              rows.Add(row);
+              shown.AddRange(row);
+            }
           }
 
-          UIEntities = rows.SelectMany(x => x).ToList();
+          UIEntities = shown;
           parent.OrderChildren();
           TriggerUIUpdate(parent.Entity);
         };
@@ -282,6 +320,7 @@ namespace BlueJay.UI.Component.Nodes
     /// not line up with the list) is left to a full rebuild
     /// </summary>
     /// <param name="rows">The elements of each item, in item order</param>
+    /// <param name="shown">The elements of all items in item order, kept in step with the rows</param>
     /// <param name="evt">The change, null when the loop runs for the first time</param>
     /// <param name="list">The list the loop is going over now</param>
     /// <param name="style">The style the item elements inherit from</param>
@@ -289,8 +328,8 @@ namespace BlueJay.UI.Component.Nodes
     /// <param name="scope">The scope around the loop</param>
     /// <param name="name">The name the loop gives each item</param>
     /// <returns>Will return false when the loop needs a full rebuild instead</returns>
-    private bool PatchRow(List<List<UIEntity>> rows, ReactiveEvent? evt, IEnumerable list, Style style, UIEntity parent,
-      Dictionary<string, object>? scope, string name)
+    private bool PatchRow(List<List<UIEntity>> rows, List<UIEntity> shown, ReactiveEvent? evt, IEnumerable list, Style style,
+      UIEntity parent, Dictionary<string, object>? scope, string name)
     {
       // Only a change to the very list being looped over says which row it is about
       if (evt?.Index is not int index || !ReferenceEquals(evt.Data, list) || list is not IList items)
@@ -301,25 +340,53 @@ namespace BlueJay.UI.Component.Nodes
         case ReactiveEvent.EventType.Add:
           if (items.Count != rows.Count + 1 || index > rows.Count)
             return false;
-          rows.Insert(index, BuildRow(rows, index, items[index], style, parent, scope, name));
+          InsertRow(rows, shown, index, BuildRow(rows, index, items[index], style, parent, scope, name));
           return true;
         case ReactiveEvent.EventType.Remove:
           if (items.Count != rows.Count - 1 || index >= rows.Count)
             return false;
-          foreach (var item in rows[index])
-            RemoveElement(item);
-          rows.RemoveAt(index);
+          RemoveRow(rows, shown, index);
           return true;
         case ReactiveEvent.EventType.Update:
           if (items.Count != rows.Count || index >= rows.Count)
             return false;
-          foreach (var item in rows[index])
-            RemoveElement(item);
-          rows.RemoveAt(index);
-          rows.Insert(index, BuildRow(rows, index, items[index], style, parent, scope, name));
+          RemoveRow(rows, shown, index);
+          InsertRow(rows, shown, index, BuildRow(rows, index, items[index], style, parent, scope, name));
           return true;
       }
       return false;
+    }
+
+    /// <summary>
+    /// Where the elements of a row start in the list of all the loop's elements
+    /// </summary>
+    private static int RowStart(List<List<UIEntity>> rows, int index)
+    {
+      var start = 0;
+      for (var i = 0; i < index; ++i)
+        start += rows[i].Count;
+      return start;
+    }
+
+    /// <summary>
+    /// Adds a built row at its index, in the rows and in the list of all the loop's elements
+    /// </summary>
+    private static void InsertRow(List<List<UIEntity>> rows, List<UIEntity> shown, int index, List<UIEntity> row)
+    {
+      shown.InsertRange(RowStart(rows, index), row);
+      rows.Insert(index, row);
+    }
+
+    /// <summary>
+    /// Removes the elements of a row, from the rows and from the list of all the loop's elements
+    /// </summary>
+    private void RemoveRow(List<List<UIEntity>> rows, List<UIEntity> shown, int index)
+    {
+      var row = rows[index];
+      shown.RemoveRange(RowStart(rows, index), row.Count);
+      rows.RemoveAt(index);
+      foreach (var item in row)
+        RemoveElement(item);
     }
 
     /// <summary>
@@ -433,7 +500,9 @@ namespace BlueJay.UI.Component.Nodes
       if (parent?.ScopeKey != null)
         BindRefs(Scope[parent.ScopeKey.Value], entities);
 
-      _eventQueue.DispatchEventOnce(new UpdateNodeWeight(this));
+      // The new elements joined the end of their parent's lineage children, which are put in template order once a frame
+      if (parent != null)
+        Scope.Services.Order.MarkChanged(parent);
       return entities;
     }
 

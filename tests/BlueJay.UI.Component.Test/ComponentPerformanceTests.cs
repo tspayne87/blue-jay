@@ -62,6 +62,44 @@ namespace BlueJay.UI.Component.Test
     }
 
     [Fact]
+    public void AddingARowCostsTheSameInAShortAndALongList()
+    {
+      // Adding a row and running the frame that puts it in order used to walk the whole list (and the whole UI), so a
+      // longer list made every add dearer
+      _game.Provider.AddUIComponentSystems();
+      var (shortBytes, shortMs) = AddRows(50);
+      var (longBytes, longMs) = AddRows(1000);
+
+      _output.WriteLine($"Adding a row and a frame: {shortMs:0.000} ms and {shortBytes / 1024.0:0.0} KB to a list of 50, {longMs:0.000} ms and {longBytes / 1024.0:0.0} KB to a list of 1000");
+      Assert.True(longBytes < shortBytes * 1.5, $"An add to a list of 1000 allocated {longBytes} bytes, to a list of 50 {shortBytes} bytes");
+    }
+
+    /// <summary>
+    /// Adds rows to a list of the given size, running a frame after each, and returns the memory and time of one add
+    /// </summary>
+    private (long Bytes, double Milliseconds) AddRows(int size)
+    {
+      var node = _game.Provider.ParseJayTML("<ListComponent />", typeof(PerformanceHostComponent))!;
+      node.GenerateUI();
+      var list = (ListComponent)node.RootComponent!.Children[0];
+      list.Items.Value = Enumerable.Range(0, size).ToList();
+      _game.NextTick();
+      list.Items.Add(-1);
+      _game.NextTick();
+
+      const int runs = 20;
+      var bytes = GC.GetAllocatedBytesForCurrentThread();
+      var watch = Stopwatch.StartNew();
+      for (var i = 0; i < runs; ++i)
+      {
+        list.Items.Add(i);
+        _game.NextTick();
+      }
+      watch.Stop();
+      return ((GC.GetAllocatedBytesForCurrentThread() - bytes) / runs, watch.Elapsed.TotalMilliseconds / runs);
+    }
+
+    [Fact]
     public void AddingARowToALongListIsCheap()
     {
       var node = _game.Provider.ParseJayTML("<ListComponent />", typeof(PerformanceHostComponent))!;

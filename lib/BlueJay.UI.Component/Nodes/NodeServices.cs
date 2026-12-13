@@ -36,6 +36,11 @@ namespace BlueJay.UI.Component.Nodes
     public UIComponentFactory Components { get; }
 
     /// <summary>
+    /// Keeps the lineage children of elements in template order
+    /// </summary>
+    public NodeOrderService Order { get; }
+
+    /// <summary>
     /// Constructor meant to inject the services the nodes use
     /// </summary>
     /// <param name="entities">Creates and removes the elements the nodes generate</param>
@@ -43,8 +48,10 @@ namespace BlueJay.UI.Component.Nodes
     /// <param name="screen">The screen the UI is laid out on</param>
     /// <param name="content">Loads the textures of image elements</param>
     /// <param name="components">Creates the components the nodes belong to</param>
-    public NodeServices(IUIEntityFactory entities, IEventQueue events, IScreenViewport screen, IContentManagerContainer content, UIComponentFactory components)
+    /// <param name="order">Keeps the lineage children of elements in template order</param>
+    public NodeServices(IUIEntityFactory entities, IEventQueue events, IScreenViewport screen, IContentManagerContainer content, UIComponentFactory components, NodeOrderService order)
     {
+      Order = order;
       Entities = entities;
       Events = events;
       Screen = screen;

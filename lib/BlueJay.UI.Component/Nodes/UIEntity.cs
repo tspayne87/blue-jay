@@ -59,6 +59,16 @@ namespace BlueJay.UI.Component.Nodes
     public IEntity? Entity => _entity ?? Parent?.Entity;
 
     /// <summary>
+    /// The entity this element made itself, null for elements that only group others (component roots, slots)
+    /// </summary>
+    public IEntity? OwnEntity => _entity;
+
+    /// <summary>
+    /// If this element was disposed
+    /// </summary>
+    public bool IsDisposed => disposedValue;
+
+    /// <summary>
     /// The list of listeners we want to dispose of when this element is disposed, this is mainly connections
     /// to reactive properties
     /// </summary>
@@ -158,15 +168,36 @@ namespace BlueJay.UI.Component.Nodes
     /// Helper method meant to reorder the children to determine where in the list they should reside, so that
     /// the tree structure is in tack for the children
     /// </summary>
+    /// <remarks>
+    /// Children are nearly always in order already (new elements are added at the end, and loops put their rows in place),
+    /// so this checks the order in one walk and only moves the children that are out of place, keeping the order of
+    /// children from the same template node
+    /// </remarks>
     public void OrderChildren()
     {
-      if (Children != null && Children.Count > 1)
+      for (var i = 1; i < Children.Count; ++i)
       {
-        Children = Children
-          .OrderBy(x => x.Node.Parent?.Children.IndexOf(x.Node) ?? -1)
-          .ToList();
+        var child = Children[i];
+        var key = TemplateIndex(child);
+        if (TemplateIndex(Children[i - 1]) <= key)
+          continue;
+
+        // Move it back past the children that come later in the template, an insertion sort is stable
+        var j = i - 1;
+        while (j >= 0 && TemplateIndex(Children[j]) > key)
+        {
+          Children[j + 1] = Children[j];
+          --j;
+        }
+        Children[j + 1] = child;
       }
     }
+
+    /// <summary>
+    /// Where the node a child was made from sits among its template siblings
+    /// </summary>
+    private static int TemplateIndex(UIEntity child)
+      => child.Node.TemplateIndex;
 
     /// <inheritdoc />
     protected virtual void Dispose(bool disposing)

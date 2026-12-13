@@ -26,6 +26,7 @@ namespace BlueJay.UI.Component
         .AddSingleton<JayTMLTemplateCache>()
         .AddScoped<UIComponentCollection>()
         .AddScoped<UIComponentFactory>()
+        .AddScoped<NodeOrderService>()
         .AddScoped<NodeServices>();
     }
   }
