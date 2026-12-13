@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace BlueJay.UI.Rendering
 {
   /// <summary>
-  /// Texture renderer that draws into render targets on the graphics device
+  /// Draws nine patch backgrounds into render targets on the graphics device
   /// </summary>
   internal class GraphicsUITextureRenderer : IUITextureRenderer
   {
@@ -30,22 +30,6 @@ namespace BlueJay.UI.Rendering
     {
       _graphics = graphics;
       _batch = batch;
-    }
-
-    /// <inheritdoc />
-    public ITexture2DContainer RenderText(string text, UIFont font, Color color, Vector2 position, int width, int height)
-    {
-      var target = new RenderTarget2D(_graphics, width, height);
-      _graphics.SetRenderTarget(target);
-      _graphics.Clear(Color.Transparent);
-      _batch.Begin(samplerState: SamplerState.PointClamp);
-      if (font.SpriteFont != null)
-        _batch.DrawString(font.SpriteFont, text, position, color);
-      else if (font.TextureFont != null)
-        _batch.DrawString(font.TextureFont, text, position, color, font.Size);
-      _batch.End();
-      _graphics.SetRenderTarget(null);
-      return ((Texture2D)target).AsContainer();
     }
 
     /// <inheritdoc />

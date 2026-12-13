@@ -243,6 +243,11 @@ namespace BlueJay.UI
     protected int? LocalColumnOffset => _columnOffset;
 
     /// <summary>
+    /// The z-index set on this style itself, null when it was never set
+    /// </summary>
+    protected int? LocalZIndex => _zIndex;
+
+    /// <summary>
     /// Helper method to determine if a circular refernce would happen
     /// </summary>
     /// <param name="t">The style we are determining if a circular refernce would happen</param>

@@ -19,7 +19,7 @@ namespace BlueJay.UI.Events.EventListeners
     private readonly IEventQueue _eventQueue;
 
     /// <summary>
-    /// The layout service, used to lay out again when hover styles change
+    /// The layout service, used to lay out or repaint again when hover styles change
     /// </summary>
     private readonly UILayoutService _layout;
 
@@ -45,10 +45,15 @@ namespace BlueJay.UI.Events.EventListeners
     private List<IEntity> _nextChain = new List<IEntity>();
 
     /// <summary>
+    /// Elements whose hover changed their colors only, repainted once the move is done
+    /// </summary>
+    private readonly List<IEntity> _repaint = new List<IEntity>();
+
+    /// <summary>
     /// Constructor to build out the listener
     /// </summary>
     /// <param name="eventQueue">The event queue to dispatch with</param>
-    /// <param name="layout">The layout service, used to lay out again when hover styles change</param>
+    /// <param name="layout">The layout service, used to lay out or repaint again when hover styles change</param>
     /// <param name="router">The router that sends the move to the captured element or the one under the mouse</param>
     public UIMouseMoveEventListener(IEventQueue eventQueue, UILayoutService layout, UIPointerRouter router)
     {
@@ -79,6 +84,7 @@ namespace BlueJay.UI.Events.EventListeners
 
       // Elements the mouse left, innermost first. Elements hidden or removed since the last move are let go of too
       var changed = false;
+      _repaint.Clear();
       foreach (var entity in _chain)
       {
         if (_hovered.Contains(entity) || !entity.TryGetAddon<StyleAddon>(out var sa) || !sa.Hovering)
@@ -87,7 +93,7 @@ namespace BlueJay.UI.Events.EventListeners
         _eventQueue.DispatchEventNow(new MouseLeaveEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, entity);
         sa.Hovering = false;
         entity.Update(sa);
-        changed |= sa.HoverStyle != null;
+        changed |= HoverChanged(entity, sa);
       }
 
       foreach (var e in _nextChain)
@@ -100,15 +106,35 @@ namespace BlueJay.UI.Events.EventListeners
           _eventQueue.DispatchEventNow(new MouseEnterEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, e);
           sa.Hovering = true;
           e.Update(sa);
-          changed |= sa.HoverStyle != null;
+          changed |= HoverChanged(e, sa);
         }
       }
       (_chain, _nextChain) = (_nextChain, _chain);
 
-      // Hover styles can change sizes, colors and backgrounds, so lay out again (layout only redraws what changed).
-      // Elements without a hover style look the same either way, so hovering them alone needs no layout
+      // Hover styles that change sizes, fonts, nine patches or the like need a layout. Ones that only change colors are
+      // repainted: background colors are read when drawing, text colors are passed down to the text. Elements without a
+      // hover style look the same either way and need neither
       if (changed)
         _layout.RequestLayout();
+      else
+        foreach (var entity in _repaint)
+          _layout.Repaint(entity);
+    }
+
+    /// <summary>
+    /// Works out what a hover change on an element needs, remembering it for a repaint when only colors change
+    /// </summary>
+    /// <param name="entity">The element whose hover changed</param>
+    /// <param name="sa">Its style addon, already showing the new hover state</param>
+    /// <returns>Will return true when the change needs a layout</returns>
+    private bool HoverChanged(IEntity entity, StyleAddon sa)
+    {
+      if (sa.HoverStyle == null)
+        return false;
+      if (UILayoutService.ChangesLayout(sa.Style, sa.HoverStyle))
+        return true;
+      _repaint.Add(entity);
+      return false;
     }
   }
 }

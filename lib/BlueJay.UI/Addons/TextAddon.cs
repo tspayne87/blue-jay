@@ -1,4 +1,5 @@
 ﻿using BlueJay.Component.System.Interfaces;
+using BlueJay.UI.Rendering;
 using Microsoft.Xna.Framework;
 
 namespace BlueJay.UI.Addons
@@ -14,29 +15,25 @@ namespace BlueJay.UI.Addons
     public string Text { get; set; }
 
     /// <summary>
-    /// The text that will be used to render to the screen
+    /// The fitted text drawn on the screen, lines separated by new lines. Empty when there is nothing to draw
     /// </summary>
-    public string RenderText { get; set; }
+    internal string DrawText { get; set; }
 
     /// <summary>
-    /// The text color the current texture was rendered with, used to know when a hover change needs a redraw
+    /// Where the text is drawn inside the element, after padding and text alignment, in whole pixels
     /// </summary>
-    public Color? RenderColor { get; set; }
+    internal Vector2 DrawOffset { get; set; }
 
     /// <summary>
-    /// Where the text was drawn inside the current texture
+    /// The color the text is drawn with, inherited from the element and its ancestors. Hover styles that only change
+    /// colors update it without a layout
     /// </summary>
-    internal Vector2 RenderPosition { get; set; }
+    internal Color DrawColor { get; set; }
 
     /// <summary>
-    /// The size of the current texture
+    /// The font the text is drawn with, only used when <see cref="DrawText"/> is not empty
     /// </summary>
-    internal Point RenderSize { get; set; }
-
-    /// <summary>
-    /// The font (sprite or texture font) and size the current texture was drawn with
-    /// </summary>
-    internal (object? Font, int Size) RenderFont { get; set; }
+    internal UIFont DrawFont { get; set; }
 
     /// <summary>
     /// The text the cached fit was made from
@@ -70,8 +67,10 @@ namespace BlueJay.UI.Addons
     public TextAddon(string text)
     {
       Text = text;
-      RenderText = string.Empty;
-      RenderColor = null;
+      DrawText = string.Empty;
+      DrawOffset = Vector2.Zero;
+      DrawColor = Color.Black;
+      DrawFont = default;
       FitResult = string.Empty;
     }
   }

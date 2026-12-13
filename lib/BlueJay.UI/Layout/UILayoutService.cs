@@ -16,8 +16,9 @@ namespace BlueJay.UI.Layout
   /// most once per frame from <see cref="Systems.UILayoutSystem"/>. Each run flattens the active element trees into a list in
   /// tree order (parents before children) and then runs ordered steps over that list: grid cells, widths, style heights, text,
   /// content heights (children before parents), stretch, percentage heights again, then positions. Every step is linear in
-  /// the number of elements: work shared by siblings (stretch, row tops) is done once per parent. Textures are only redrawn
-  /// when what they show actually changed.
+  /// the number of elements: work shared by siblings (stretch, row tops) is done once per parent. Text is not drawn here, only
+  /// placed for <see cref="Systems.UIRenderingSystem"/>; the only texture layout makes is a nine patch background, and only
+  /// when its nine patch or size changed. Hover changes that only change colors skip the layout, see <see cref="Repaint"/>.
   /// </remarks>
   internal class UILayoutService
   {
@@ -60,7 +61,7 @@ namespace BlueJay.UI.Layout
     private readonly IQuery _all;
 
     /// <summary>
-    /// The renderer used to create text and nine patch textures
+    /// The renderer used to create nine patch backgrounds
     /// </summary>
     private readonly IUITextureRenderer _renderer;
 
@@ -72,7 +73,7 @@ namespace BlueJay.UI.Layout
     /// <summary>
     /// The screen, used for the layout size until a UIUpdateEvent gives one
     /// </summary>
-    private readonly IScreenViewport? _screen;
+    private readonly IScreenViewport _screen;
 
     /// <summary>
     /// The active elements in draw order, back to front
@@ -109,15 +110,15 @@ namespace BlueJay.UI.Layout
     /// Constructor to build out the layout service
     /// </summary>
     /// <param name="query">The query used to find the UI entities</param>
-    /// <param name="renderer">The renderer used to create text and nine patch textures</param>
-    /// <param name="fonts">The font collection used to measure and draw text</param>
-    /// <param name="provider">The provider used to find the screen when it is registered</param>
-    public UILayoutService(IQuery query, IUITextureRenderer renderer, IFontCollection fonts, IServiceProvider provider)
+    /// <param name="renderer">The renderer used to create nine patch backgrounds</param>
+    /// <param name="fonts">The font collection used to measure text</param>
+    /// <param name="screen">The screen, used for the layout size until a UIUpdateEvent gives one</param>
+    public UILayoutService(IQuery query, IUITextureRenderer renderer, IFontCollection fonts, IScreenViewport screen)
     {
       _all = query.WhereLayer(UIStatic.LayerName).IncludeInactive();
       _renderer = renderer;
       _fonts = fonts;
-      _screen = provider.GetService(typeof(IScreenViewport)) as IScreenViewport;
+      _screen = screen;
     }
 
     /// <summary>
@@ -171,9 +172,76 @@ namespace BlueJay.UI.Layout
     }
 
     /// <summary>
+    /// Brings the text colors of an element and its descendants up to date with their current styles, without a layout.
+    /// Used when hovering changes an element's style in color only: background colors are read when drawing, text colors
+    /// are inherited down the tree so they are worked out again here
+    /// </summary>
+    /// <param name="entity">The element whose current style changed</param>
+    public void Repaint(IEntity entity)
+    {
+      // A waiting layout works the colors out anyway
+      if (_requested)
+        return;
+
+      var parent = entity.TryGetAddon<LineageAddon>(out var la) ? la.Parent : null;
+      Repaint(entity, parent?.GetStyle(x => x.TextColor));
+    }
+
+    /// <summary>
+    /// Works out the text color of an element from what it inherits, and passes it on to its children
+    /// </summary>
+    private static void Repaint(IEntity entity, Color? inherited)
+    {
+      if (!entity.TryGetAddon<StyleAddon>(out var sa))
+        return;
+
+      var color = sa.CurrentStyle.TextColor ?? inherited;
+      if (entity.TryGetAddon<TextAddon>(out var txt) && txt.DrawColor != (color ?? Color.Black))
+      {
+        txt.DrawColor = color ?? Color.Black;
+        entity.Update(txt);
+      }
+
+      if (entity.TryGetAddon<LineageAddon>(out var la))
+        foreach (var child in la.Children)
+          Repaint(child, color);
+    }
+
+    /// <summary>
+    /// If moving from one style to another can change the layout: anything but the text and background colors. Nine patches
+    /// count too, since their background is drawn during layout, and so does the z-index, since it decides the draw order
+    /// </summary>
+    /// <param name="from">The style the element is showing</param>
+    /// <param name="to">The style the element is about to show</param>
+    /// <returns>Will return false when only colors differ, so a repaint is enough</returns>
+    public static bool ChangesLayout(Style from, Style to)
+      => from.Width != to.Width
+        || from.WidthPercentage != to.WidthPercentage
+        || from.Height != to.Height
+        || from.HeightPercentage != to.HeightPercentage
+        || from.TopOffset != to.TopOffset
+        || from.LeftOffset != to.LeftOffset
+        || from.Padding != to.Padding
+        || from.HorizontalAlign != to.HorizontalAlign
+        || from.VerticalAlign != to.VerticalAlign
+        || from.Position != to.Position
+        || !ReferenceEquals(from.NinePatch, to.NinePatch)
+        || from.TextAlign != to.TextAlign
+        || from.TextBaseline != to.TextBaseline
+        || from.HeightTemplate != to.HeightTemplate
+        || from.Overflow != to.Overflow
+        || from.GridColumns != to.GridColumns
+        || from.ColumnGap != to.ColumnGap
+        || from.ColumnSpan != to.ColumnSpan
+        || from.ColumnOffset != to.ColumnOffset
+        || from.Font != to.Font
+        || from.TextureFont != to.TextureFont
+        || from.TextureFontSize != to.TextureFontSize
+        || from.ZIndex != to.ZIndex;
+
+    /// <summary>
     /// Runs the layout if one was requested. Adding, removing, showing and hiding UI entities request one through
     /// <see cref="Events.EventListeners.UILayerChangeEventListener"/> and
-
     /// <see cref="Events.EventListeners.UIActiveChangeEventListener"/>, so an unchanged UI costs nothing here
     /// </summary>
     public void Update()
@@ -181,7 +249,7 @@ namespace BlueJay.UI.Layout
       if (_requested)
       {
         _requested = false;
-        Run(_size ?? new Size(_screen?.Width ?? 0, _screen?.Height ?? 0));
+        Run(_size ?? new Size(_screen.Width, _screen.Height));
       }
     }
 
@@ -502,7 +570,7 @@ namespace BlueJay.UI.Layout
     }
 
     /// <summary>
-    /// Writes the layout to the entity and redraws its textures if what they show changed
+    /// Writes the layout to the entity, keeps its nine patch background in step and places its text
     /// </summary>
     private void Commit(Node node)
     {
@@ -523,7 +591,7 @@ namespace BlueJay.UI.Layout
       else entity.Add(la);
 
       if (node.IsText)
-        UpdateText(node);
+        PlaceText(node);
     }
 
     /// <summary>
@@ -549,10 +617,10 @@ namespace BlueJay.UI.Layout
     }
 
     /// <summary>
-    /// Redraws the text texture only when the text, color, font, position or size changed
+    /// Sets what the rendering system draws for the text: the fitted text, where, in what color and font
     /// </summary>
-    private void UpdateText(Node node)
-      => UITextRenderer.Update(_renderer, node.Entity, node.FittedText, node.TextSize, node.HasFont, node.Font, node.Padding,
+    private static void PlaceText(Node node)
+      => UITextRenderer.Place(node.Entity, node.FittedText, node.TextSize, node.HasFont, node.Font, node.Padding,
         node.InheritedTextColor ?? Color.Black, node.InheritedTextAlign ?? TextAlign.Center, node.Width, node.Height);
 
     /// <summary>

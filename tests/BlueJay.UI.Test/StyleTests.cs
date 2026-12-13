@@ -72,6 +72,31 @@ namespace BlueJay.UI.Test
     }
 
     [Fact]
+    public void HoverStylesKeepTheBaseZIndexAndOverflow()
+    {
+      var hover = new ChildStyle() { Parent = new Style() { ZIndex = 5, Overflow = Overflow.Hidden } };
+      Assert.Equal(5, hover.ZIndex);
+      Assert.Equal(Overflow.Hidden, hover.Overflow);
+
+      hover.ZIndex = 9;
+      Assert.Equal(9, hover.ZIndex);
+      Assert.Equal(5, hover.Parent!.ZIndex);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void OnlyColorChangesSkipTheLayout(bool colorOnly, bool expected)
+    {
+      var style = new Style() { Height = 10, TextColor = Color.Black };
+      var hover = new ChildStyle() { Parent = style, TextColor = Color.Red, BackgroundColor = Color.Gray };
+      if (!colorOnly)
+        hover.Padding = new Padding(2);
+
+      Assert.Equal(expected, BlueJay.UI.Layout.UILayoutService.ChangesLayout(style, hover));
+    }
+
+    [Fact]
     public void CircularParentsThrow()
     {
       var a = new Style();

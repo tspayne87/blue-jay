@@ -4,11 +4,13 @@ using BlueJay.Core.Containers;
 using BlueJay.UI.Addons;
 using BlueJay.UI.Layout;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace BlueJay.UI.Systems
 {
   /// <summary>
-  /// Draws the UI back to front in the layout's draw order: each element's background, then its texture (text, image or sprite)
+  /// Draws the UI back to front in the layout's draw order: each element's background, then its image or sprite, then its text.
+  /// Text is drawn straight from the placement layout worked out, so no element holds a texture for its text
   /// </summary>
   internal class UIRenderingSystem : IDrawSystem
   {
@@ -36,8 +38,9 @@ namespace BlueJay.UI.Systems
     /// <inheritdoc />
     public void OnDraw()
     {
-      // The draw order is already sorted by z-index and tree order, so draw calls go out in that order
-      _batch.Begin();
+      // The draw order is already sorted by z-index and tree order, so draw calls go out in that order. Point sampling keeps
+      // scaled texture fonts sharp, everything else is drawn at its own size on whole pixels
+      _batch.Begin(samplerState: SamplerState.PointClamp);
       foreach (var entity in _layout.DrawOrder)
       {
         if (!entity.Active)
@@ -61,6 +64,15 @@ namespace BlueJay.UI.Systems
             _batch.DrawFrame(tc.Texture, position, ssa.Rows, ssa.Cols, fa.Frame, color);
           else
             _batch.Draw(tc.Texture, position, color);
+        }
+
+        if (entity.TryGetAddon<TextAddon>(out var txt) && txt.DrawText.Length > 0)
+        {
+          var font = txt.DrawFont;
+          if (font.SpriteFont != null)
+            _batch.DrawString(font.SpriteFont, txt.DrawText, position + txt.DrawOffset, txt.DrawColor);
+          else if (font.TextureFont != null)
+            _batch.DrawString(font.TextureFont, txt.DrawText, position + txt.DrawOffset, txt.DrawColor, font.Size);
         }
       }
       _batch.End();

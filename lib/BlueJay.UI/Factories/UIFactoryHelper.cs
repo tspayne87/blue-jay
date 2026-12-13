@@ -26,7 +26,7 @@ namespace BlueJay.UI.Factories
       entity.Add(new StyleAddon(style, hoverStyle));
       entity.Add(texture == null ? new TextureAddon() : new TextureAddon(texture));
       entity.Add(new PositionAddon());
-      // White so the texture is drawn as it was rendered, text color and backgrounds are baked into the texture
+      // White so images and sprites are drawn as they are, text and background colors come from the style
       entity.Add(new ColorAddon(Color.White));
       entity.Add(new BoundsAddon());
       return entity;

@@ -51,6 +51,9 @@ namespace BlueJay.UI
     public override TextBaseline? TextBaseline { get => base.TextBaseline ?? Parent?.TextBaseline; set => base.TextBaseline = value; }
 
     /// <inheritdoc />
+    public override Overflow? Overflow { get => base.Overflow ?? Parent?.Overflow; set => base.Overflow = value; }
+
+    /// <inheritdoc />
     public override HeightTemplate? HeightTemplate { get => base.HeightTemplate ?? Parent?.HeightTemplate; set => base.HeightTemplate = value; }
 
     /// <inheritdoc />
@@ -72,6 +75,9 @@ namespace BlueJay.UI
 
     /// <inheritdoc />
     public override int ColumnOffset { get => LocalColumnOffset ?? Parent?.ColumnOffset ?? 0; set => base.ColumnOffset = value; }
+
+    /// <inheritdoc />
+    public override int ZIndex { get => LocalZIndex ?? Parent?.ZIndex ?? 0; set => base.ZIndex = value; }
 
     /// <inheritdoc />
     public override Point ColumnGap { get => LocalColumnGap ?? Parent?.ColumnGap ?? Point.Zero; set => base.ColumnGap = value; }

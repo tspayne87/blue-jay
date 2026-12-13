@@ -100,18 +100,7 @@ namespace BlueJay.UI
         }
       }
 
-      // Only dispose textures that the UI generated itself: text textures and cached nine patch backgrounds
-      if (entity.Contains<TextAddon, TextureAddon>())
-      {
-        var ta = entity.GetAddon<TextureAddon>();
-        if (ta.Texture != null)
-        {
-          ta.Texture.Dispose();
-          ta.Texture = null;
-          entity.Update(ta);
-        }
-      }
-
+      // The only textures the UI makes itself are cached nine patch backgrounds, images and sprites belong to the content
       if (entity.TryGetAddon<LayoutAddon>(out var layout) && layout.Background != null)
       {
         layout.DisposeBackground();

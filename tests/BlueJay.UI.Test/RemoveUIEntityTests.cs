@@ -15,17 +15,15 @@ namespace BlueJay.UI.Test
   public class RemoveUIEntityTests : UITestBase
   {
     [Fact]
-    public void RemovingAChildDetachesItAndDisposesItsTextTexture()
+    public void RemovingAChildDetachesIt()
     {
       var root = Provider.AddContainer(TextStyle());
       var text = Provider.AddText("Hi", parent: root);
       Layout();
-      var texture = Renderer.TextCalls.Last().Texture;
 
       Provider.RemoveUIEntity(text);
 
       Assert.Empty(root.GetAddon<LineageAddon>().Children);
-      texture.Verify(x => x.Dispose(), Times.Once());
       Assert.Equal("-- Container", Provider.GetUIDebugStructureString());
     }
 
@@ -39,13 +37,11 @@ namespace BlueJay.UI.Test
       Provider.AddText("Hi", parent: root);
       Layout();
       var background = Assert.Single(Renderer.BackgroundCalls).Texture;
-      var text = Renderer.TextCalls.Last().Texture;
 
       Provider.RemoveUIEntity(root);
 
       Assert.Empty(Provider.GetUIDebugStructureString());
       background.Verify(x => x.Dispose(), Times.Once());
-      text.Verify(x => x.Dispose(), Times.Once());
     }
 
     [Fact]

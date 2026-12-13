@@ -1,4 +1,3 @@
-using BlueJay.Common.Addons;
 using BlueJay.Component.System.Interfaces;
 using BlueJay.UI.Addons;
 using BlueJay.UI.Rendering;
@@ -7,8 +6,9 @@ using Microsoft.Xna.Framework;
 namespace BlueJay.UI
 {
   /// <summary>
-  /// Fits text into its element and keeps the text texture in step with it, redoing either only when something it
-  /// depends on changed
+  /// Fits text into its element and works out how it is drawn: what text, where inside the element, the color and the
+  /// font. The text is drawn straight to the screen by <see cref="Systems.UIRenderingSystem"/>, nothing is cached on the
+  /// graphics device
   /// </summary>
   internal static class UITextRenderer
   {
@@ -64,10 +64,10 @@ namespace BlueJay.UI
     }
 
     /// <summary>
-    /// Redraws the text texture when the text, color, font, position or size differ from what the current texture shows
+    /// Sets what the rendering system draws for a text entity: the fitted text, its offset inside the element, its color
+    /// and its font. Nothing is drawn when there is no font, no text or no room
     /// </summary>
-    /// <param name="renderer">The renderer used to create the texture</param>
-    /// <param name="entity">The text entity being rendered</param>
+    /// <param name="entity">The text entity being placed</param>
     /// <param name="fitted">The fitted text to show</param>
     /// <param name="measured">The measured size of the fitted text</param>
     /// <param name="hasFont">If the entity has a font</param>
@@ -77,49 +77,35 @@ namespace BlueJay.UI
     /// <param name="align">The text alignment the entity inherits</param>
     /// <param name="width">The width of the element</param>
     /// <param name="height">The height of the element</param>
-    /// <returns>Will return true if the texture was replaced</returns>
-    public static bool Update(IUITextureRenderer renderer, IEntity entity, string fitted, Vector2 measured, bool hasFont, in UIFont font,
+    public static void Place(IEntity entity, string fitted, Vector2 measured, bool hasFont, in UIFont font,
       Padding padding, Color color, TextAlign align, int width, int height)
     {
       var txt = entity.GetAddon<TextAddon>();
-      var ta = entity.GetAddon<TextureAddon>();
-
       var drawable = hasFont && fitted.Length > 0 && width > 0 && height > 0;
-      var fontKey = FontKey(hasFont, font);
-      var size = new Point(width, height);
 
-      // Text is placed inside the padding, and aligned inside the width that is left over
-      var position = Vector2.Zero;
+      // Text is placed inside the padding, and aligned inside the width that is left over. Whole pixels keep it sharp
+      var offset = Vector2.Zero;
       if (drawable)
       {
         var innerWidth = width - padding.LeftRight;
-        position = new Vector2(padding.Left, padding.Top);
+        offset = new Vector2(padding.Left, padding.Top);
         switch (align)
         {
           case TextAlign.Center:
-            position.X += (innerWidth - measured.X) / 2;
+            offset.X += (innerWidth - measured.X) / 2;
             break;
           case TextAlign.Right:
-            position.X += innerWidth - measured.X;
+            offset.X += innerWidth - measured.X;
             break;
         }
+        offset = new Vector2(MathF.Round(offset.X), MathF.Round(offset.Y));
       }
 
-      if (txt.RenderText == fitted && txt.RenderColor == color && txt.RenderPosition == position
-        && txt.RenderSize == size && txt.RenderFont == fontKey && (ta.Texture != null) == drawable)
-        return false;
-
-      ta.Texture?.Dispose();
-      ta.Texture = drawable ? renderer.RenderText(fitted, font, color, position, width, height) : null;
-
-      txt.RenderText = fitted;
-      txt.RenderColor = color;
-      txt.RenderPosition = position;
-      txt.RenderSize = size;
-      txt.RenderFont = fontKey;
+      txt.DrawText = drawable ? fitted : string.Empty;
+      txt.DrawOffset = offset;
+      txt.DrawColor = color;
+      txt.DrawFont = drawable ? font : default;
       entity.Update(txt);
-      entity.Update(ta);
-      return true;
     }
 
     /// <summary>

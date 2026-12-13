@@ -131,10 +131,56 @@ namespace BlueJay.UI.Test
       _output.WriteLine($"{layout.DrawOrder.Count} elements, {bytes / 1024.0:0.0} KB allocated per full layout");
     }
 
+    [Fact]
+    public void GraphicsMemoryHeldByTheUI()
+    {
+      // Screen sized, so the numbers match a real game: every texture the UI made itself is counted at 4 bytes a pixel
+      BuildPanels();
+      Layout(1280, 720);
+
+      var layout = Provider.GetRequiredService<UILayoutService>();
+      long text = 0, backgrounds = 0;
+      foreach (var entity in layout.DrawOrder)
+      {
+        if (entity.Contains<BlueJay.UI.Addons.TextAddon>() && entity.TryGetAddon<BlueJay.Common.Addons.TextureAddon>(out var ta) && ta.Texture != null)
+          text += (long)ta.Texture.Width * ta.Texture.Height * 4;
+        if (entity.TryGetAddon<BlueJay.UI.Addons.LayoutAddon>(out var la) && la.Background != null)
+          backgrounds += (long)la.Background.Width * la.Background.Height * 4;
+      }
+      _output.WriteLine($"{layout.DrawOrder.Count} elements at 1280x720: text textures {text / 1024.0 / 1024.0:0.00} MB, nine patch backgrounds {backgrounds / 1024.0 / 1024.0:0.00} MB");
+      Assert.Equal(0, text);
+    }
+
+    [Fact]
+    public void AHoverThatOnlyChangesColorSkipsTheLayout()
+    {
+      Provider.AddEventListener<UIMouseMoveEventListener, MouseMoveEvent>();
+      BuildPanels(new ChildStyle() { TextColor = Color.Red, BackgroundColor = Color.Gray });
+      Layout();
+
+      // Every move leaves one cell and enters another, both have a hover style that only changes colors
+      var layout = Provider.GetRequiredService<UILayoutService>();
+      const int moves = 2000;
+      var requested = 0;
+      var watch = Stopwatch.StartNew();
+      for (var i = 0; i < moves; ++i)
+      {
+        Events.DispatchEventNow(new MouseMoveEvent() { Position = new Point(i % 2 == 0 ? 6 : 30, 8) });
+        if (layout.IsLayoutRequested) requested++;
+        layout.Update();
+      }
+      watch.Stop();
+
+      var average = watch.Elapsed.TotalMilliseconds * 1000 / moves;
+      _output.WriteLine($"{average:0.0} microseconds per mouse move and frame with color only hover styles, {requested} of {moves} moves asked for a layout");
+      Assert.Equal(0, requested);
+    }
+
     /// <summary>
     /// Two panels of 50 rows of a 4 column grid, each cell a container holding text: about 900 elements in all
     /// </summary>
-    private void BuildPanels()
+    /// <param name="cellHover">The hover style of each cell, if any</param>
+    private void BuildPanels(ChildStyle? cellHover = null)
     {
       // 50 rows of a 4 column grid, each cell a container holding text: 1 + 50 + 50 * 4 * 2 = 451 containers and texts,
       // plus a second panel the same size, about 900 elements in all
@@ -146,11 +192,21 @@ namespace BlueJay.UI.Test
           var line = Provider.AddContainer(new Style() { GridColumns = 4, ColumnGap = new Point(2, 2) }, parent: root);
           for (var col = 0; col < 4; ++col)
           {
-            var cell = Provider.AddContainer(new Style() { Padding = new Padding(2) }, parent: line);
+            var cell = Provider.AddContainer(new Style() { Padding = new Padding(2) }, cellHover == null ? null : CopyHover(cellHover), parent: line);
             Provider.AddText($"Item {row}-{col}", parent: cell);
           }
         }
       }
+    }
+
+    /// <summary>
+    /// Every cell needs its own hover style, since the style is chained to the cell's base style
+    /// </summary>
+    private static ChildStyle CopyHover(ChildStyle hover)
+    {
+      var copy = new ChildStyle();
+      copy.Merge(hover);
+      return copy;
     }
   }
 }

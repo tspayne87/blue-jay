@@ -2,23 +2,23 @@
 The bluejay UI is meant to allow for quick and easy creation of UI elements for games.  It gives a collection of service privider extension methods meant to add entities with various components attached to them.  It also handles a very basic styling system that is meant to change how each element looks.  UI elements will act similarly to how the DOM works in the browser.
 
 ## Setup
-- `AddUI()` on the service collection registers the texture renderer, the `UIService` and the per-view layout and pointer services. It is required.
+- `AddUI()` on the service collection registers the nine patch renderer, the `UIService` and the per-view layout and pointer services. It is required.
 - `AddUISystems()` adds layout, `AddUIRenderSystems()` draws the UI, and `AddUIMouseSupport()`, `AddUITouchSupport()` and `AddUIKeyboardSupport()` add input.
-- A view that shows UI needs `AddUIRenderSystems()`. The common `RenderingSystem` only draws an element's texture (its text, image or sprite), never its background or nine patch. Register the UI renderer after the game's renderers so the UI is drawn on top.
+- A view that shows UI needs `AddUIRenderSystems()`. The common `RenderingSystem` only draws an element's image or sprite, never its text, background or nine patch. Register the UI renderer after the game's renderers so the UI is drawn on top.
 
 ## Elements
 Elements can be added into each other and need to know about their children as well as the child knowing about its parent.  Elements will be styled with vary basic styles see the style class in the project for more details.
 
 - Elements are entities on the `UI` layer with a `LineageAddon` for the parent and children.
 - Add them with `AddContainer`, `AddText` and `AddUITexture`.
-- Remove them with `RemoveUIEntity`. It removes the children as well, detaches the element from its parent, clears focus and pointer capture, and disposes the textures the UI generated. Textures loaded from content are left to the content manager.
+- Remove them with `RemoveUIEntity`. It removes the children as well, detaches the element from its parent, clears focus and pointer capture, and disposes the nine patch background the UI generated. Textures loaded from content are left to the content manager.
 - An inactive element is `display: none`: it takes no grid cell and no height.
 
 ## Styles
 A `Style` holds sizes, padding, grid settings, offsets, alignment, colors and fonts. Values come from three places:
 - **Text properties** (font, texture font, text color, text align) are inherited down the element tree.
 - **`Style.Parent`** lets a style fall back to another style.
-- **The hover style** (`ChildStyle`) is used while the pointer is over the element, and falls back to the base style for anything it does not set. It is optional: elements without one keep `StyleAddon.HoverStyle` null and look the same while hovered.
+- **The hover style** (`ChildStyle`) is used while the pointer is over the element, and falls back to the base style for anything it does not set. It is optional: elements without one keep `StyleAddon.HoverStyle` null and look the same while hovered. A hover style that only changes `TextColor` or `BackgroundColor` is repainted without a layout.
 
 Elements are placed on a grid. `GridColumns` and `ColumnGap` belong to the parent, and `ColumnSpan` and `ColumnOffset` to the child. `ColumnOffset` skips cells, and the skipped cells flow on to the next row, so an offset that reaches the end of a row works as a line break.
 
@@ -28,7 +28,7 @@ Layout is done by one service per view, `UILayoutService`.
 **When it runs.** A `UIUpdateEvent` only asks for a layout. The layout then runs at most once per frame, from `UILayoutSystem`, when one of these happened:
 - a layout was asked for;
 - an element was added, removed, shown or hidden;
-- the pointer started or stopped hovering an element that has a hover style;
+- the pointer started or stopped hovering an element whose hover style changes more than colors (sizes, padding, fonts, nine patch, z-index and the like);
 - a reactive style binding in UI.Component changed.
 
 Nothing is checked each frame: added, removed, shown and hidden elements are reported by the core's `LayerChangeEvent` and `ActiveChangeEvent`, so a UI that does not change costs nothing. The first frame always lays out. An element removed in any way (`RemoveUIEntity` or the core's `RemoveEntity`) stops being drawn and hit tested right away.
@@ -49,13 +49,17 @@ It writes `BoundsAddon` (relative to the parent's content area) and `PositionAdd
 
 **What gets redone.** The whole tree is laid out each time. Work is only redone when its inputs changed:
 - the text fit, when the text, width or font changes;
-- the text texture, when the text, color, font, position or size changes;
 - the nine patch texture, when the patch or size changes.
 
+Layout does not draw text. It places it: the fitted text, its offset inside the element (after padding and `TextAlign`, on whole pixels), its inherited color and its font go on the `TextAddon` for the renderer.
+
+**Color only hover.** When hovering changes only colors, the mouse move listener calls `UILayoutService.Repaint` instead of asking for a layout. Background colors are read while drawing, and `Repaint` passes the new text color down to the text under the element. `UILayoutService.ChangesLayout` decides which it is.
+
 ## Rendering
-`UIRenderingSystem` draws in the layout's draw order: tree order, stably sorted by `ZIndex`. Each element draws its background, then its texture.
+`UIRenderingSystem` draws in the layout's draw order: tree order, stably sorted by `ZIndex`. Each element draws its background, then its image or sprite, then its text. It draws with point sampling, so scaled texture fonts stay sharp.
 - A plain `BackgroundColor` is one rectangle per frame.
-- Nine patches and text are drawn into textures that are cached until they change.
+- Text is drawn straight to the screen each frame from what layout placed. No element holds a texture for its text, and nothing has to be redrawn when the graphics device is reset.
+- Nine patches are drawn into a texture that is cached until the patch or size changes. `DrawNinePatch` tiles the middle and edges, so a large panel is thousands of quads: one cached texture is cheaper than drawing them every frame.
 
 ## Events
 The ui will mainly listen to interaction events like mouse clicks or touch presses as well as keyboard events.
