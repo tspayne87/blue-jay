@@ -50,6 +50,11 @@ namespace BlueJay.UI.Events.EventListeners
     private readonly List<IEntity> _repaint = new List<IEntity>();
 
     /// <summary>
+    /// Elements whose hover change needs a layout, each asks for a layout of its own tree. Reused between moves
+    /// </summary>
+    private readonly List<IEntity> _relayout = new List<IEntity>();
+
+    /// <summary>
     /// Constructor to build out the listener
     /// </summary>
     /// <param name="eventQueue">The event queue to dispatch with</param>
@@ -83,8 +88,8 @@ namespace BlueJay.UI.Events.EventListeners
       }
 
       // Elements the mouse left, innermost first. Elements hidden or removed since the last move are let go of too
-      var changed = false;
       _repaint.Clear();
+      _relayout.Clear();
       foreach (var entity in _chain)
       {
         if (_hovered.Contains(entity) || !entity.TryGetAddon<StyleAddon>(out var sa) || !sa.Hovering)
@@ -93,7 +98,7 @@ namespace BlueJay.UI.Events.EventListeners
         _eventQueue.DispatchEventNow(new MouseLeaveEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, entity);
         sa.Hovering = false;
         entity.Update(sa);
-        changed |= HoverChanged(entity, sa);
+        HoverChanged(entity, sa);
       }
 
       foreach (var e in _nextChain)
@@ -106,7 +111,7 @@ namespace BlueJay.UI.Events.EventListeners
           _eventQueue.DispatchEventNow(new MouseEnterEvent() { Button = evt.Data.Button, Position = evt.Data.Position }, e);
           sa.Hovering = true;
           e.Update(sa);
-          changed |= HoverChanged(e, sa);
+          HoverChanged(e, sa);
         }
       }
       (_chain, _nextChain) = (_nextChain, _chain);
@@ -114,27 +119,25 @@ namespace BlueJay.UI.Events.EventListeners
       // Hover styles that change sizes, fonts, nine patches or the like need a layout. Ones that only change colors are
       // repainted: background colors are read when drawing, text colors are passed down to the text. Elements without a
       // hover style look the same either way and need neither
-      if (changed)
-        _layout.RequestLayout();
-      else
-        foreach (var entity in _repaint)
-          _layout.Repaint(entity);
+      foreach (var entity in _relayout)
+        _layout.RequestLayout(entity);
+      foreach (var entity in _repaint)
+        _layout.Repaint(entity);
     }
 
     /// <summary>
-    /// Works out what a hover change on an element needs, remembering it for a repaint when only colors change
+    /// Works out what a hover change on an element needs: a layout of its tree, or a repaint when only colors change
     /// </summary>
     /// <param name="entity">The element whose hover changed</param>
     /// <param name="sa">Its style addon, already showing the new hover state</param>
-    /// <returns>Will return true when the change needs a layout</returns>
-    private bool HoverChanged(IEntity entity, StyleAddon sa)
+    private void HoverChanged(IEntity entity, StyleAddon sa)
     {
       if (sa.HoverStyle == null)
-        return false;
+        return;
       if (UILayoutService.ChangesLayout(sa.Style, sa.HoverStyle))
-        return true;
-      _repaint.Add(entity);
-      return false;
+        _relayout.Add(entity);
+      else
+        _repaint.Add(entity);
     }
   }
 }

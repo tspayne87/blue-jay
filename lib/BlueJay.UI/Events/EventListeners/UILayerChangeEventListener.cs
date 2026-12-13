@@ -45,8 +45,11 @@ namespace BlueJay.UI.Events.EventListeners
           entity.Update(sa);
         }
       }
-      else
-        _layout.RequestLayout();
+      else if (evt.Target is IEntity added && added.Contains<LineageAddon>())
+        _layout.RequestLayout(added);
+
+      // An element made by the UI factories joins the layer before it is linked to its parent, so the factory asks for
+      // the layout of its tree once it is linked
     }
   }
 }

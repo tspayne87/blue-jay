@@ -129,7 +129,7 @@ namespace BlueJay.UI.Component.Nodes
             var ta = entity.GetAddon<TextureAddon>();
             ta.Texture = content.Load<ITexture2DContainer>(assetName);
             entity.Update(ta);
-            TriggerUIUpdate();
+            TriggerUIUpdate(entity);
           }
           break;
         case "Rows":
@@ -137,7 +137,7 @@ namespace BlueJay.UI.Component.Nodes
             var ta = entity.GetAddon<SpriteSheetAddon>();
             ta.Rows = ExtractIntDetails(attribute, component, scope) ?? 1;
             entity.Update(ta);
-            TriggerUIUpdate();
+            TriggerUIUpdate(entity);
           }
           break;
         case "Cols":
@@ -145,7 +145,7 @@ namespace BlueJay.UI.Component.Nodes
             var ta = entity.GetAddon<SpriteSheetAddon>();
             ta.Cols = ExtractIntDetails(attribute, component, scope) ?? 1;
             entity.Update(ta);
-            TriggerUIUpdate();
+            TriggerUIUpdate(entity);
           }
           break;
         case "FrameCount":
@@ -153,7 +153,7 @@ namespace BlueJay.UI.Component.Nodes
             var ta = entity.GetAddon<FrameAddon>();
             ta.FrameCount = ExtractIntDetails(attribute, component, scope) ?? 1;
             entity.Update(ta);
-            TriggerUIUpdate();
+            TriggerUIUpdate(entity);
           }
           break;
         case "FrameTickAmount":
@@ -161,7 +161,7 @@ namespace BlueJay.UI.Component.Nodes
             var ta = entity.GetAddon<FrameAddon>();
             ta.FrameTickAmount = ExtractIntDetails(attribute, component, scope) ?? 0;
             entity.Update(ta);
-            TriggerUIUpdate();
+            TriggerUIUpdate(entity);
           }
           break;
         case "Frame":
@@ -169,7 +169,7 @@ namespace BlueJay.UI.Component.Nodes
             var ta = entity.GetAddon<FrameAddon>();
             ta.Frame = ExtractIntDetails(attribute, component, scope) ?? 0;
             entity.Update(ta);
-            TriggerUIUpdate();
+            TriggerUIUpdate(entity);
           }
           break;
         case "StartingFrame":
@@ -177,7 +177,7 @@ namespace BlueJay.UI.Component.Nodes
             var ta = entity.GetAddon<FrameAddon>();
             ta.StartingFrame = ExtractIntDetails(attribute, component, scope) ?? 0;
             entity.Update(ta);
-            TriggerUIUpdate();
+            TriggerUIUpdate(entity);
           }
           break;
       }

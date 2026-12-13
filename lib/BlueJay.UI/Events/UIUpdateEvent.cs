@@ -1,4 +1,5 @@
-﻿using BlueJay.Core;
+﻿using BlueJay.Component.System.Interfaces;
+using BlueJay.Core;
 
 namespace BlueJay.UI.Events
 {
@@ -11,5 +12,11 @@ namespace BlueJay.UI.Events
     /// The current size of the UI screen
     /// </summary>
     public Size Size { get; set; }
+
+    /// <summary>
+    /// The element that changed, if any. Only its tree is laid out again, unless the size changed too. Without an element
+    /// every tree is laid out
+    /// </summary>
+    public IEntity? Element { get; set; }
   }
 }

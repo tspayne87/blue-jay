@@ -122,8 +122,9 @@ namespace BlueJay.UI.Component.Nodes
     /// <summary>
     /// Helper method meant to trigger a UI event based on the size of the screen
     /// </summary>
-    protected void TriggerUIUpdate()
-      => _eventQueue.DispatchEvent(new UIUpdateEvent() { Size = new Size(_screen.Width, _screen.Height) });
+    /// <param name="element">The element that changed, only its tree is laid out again. Null lays out every tree</param>
+    protected void TriggerUIUpdate(IEntity? element)
+      => _eventQueue.DispatchEvent(new UIUpdateEvent() { Size = new Size(_screen.Width, _screen.Height), Element = element });
 
     /// <summary>
     /// Helper method meant to generate a UIEntity with a list of disposables
@@ -192,7 +193,7 @@ namespace BlueJay.UI.Component.Nodes
             if (hasUpdate)
             {
               parent?.OrderChildren();
-              TriggerUIUpdate();
+              TriggerUIUpdate(parent?.Entity);
             }
           }
         };
@@ -230,7 +231,7 @@ namespace BlueJay.UI.Component.Nodes
 
           UIEntities = rows.SelectMany(x => x).ToList();
           parent.OrderChildren();
-          TriggerUIUpdate();
+          TriggerUIUpdate(parent.Entity);
         };
 
         WatchAndProcess(forAttribute.GetReactiveProperties(Scope, parent, null, scope), parent, process);
@@ -547,7 +548,7 @@ namespace BlueJay.UI.Component.Nodes
                 element.Entity.Update(sa);
 
                 // Any style can change size or look, layout coalesces requests so this runs at most once a frame
-                TriggerUIUpdate();
+                TriggerUIUpdate(element.Entity);
               }));
           }
         }

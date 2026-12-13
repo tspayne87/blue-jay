@@ -26,7 +26,10 @@ namespace BlueJay.UI.Events.EventListeners
     /// <inheritdoc />
     public override void Process(IEvent<UIUpdateEvent> evt)
     {
-      _layout.RequestLayout(evt.Data.Size);
+      if (evt.Data.Element == null)
+        _layout.RequestLayout(evt.Data.Size);
+      else
+        _layout.RequestLayout(evt.Data.Size, evt.Data.Element);
     }
   }
 }

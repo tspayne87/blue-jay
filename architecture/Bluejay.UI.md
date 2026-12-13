@@ -49,9 +49,16 @@ Every step is linear in the number of elements. Work siblings share, such as the
 
 It writes `BoundsAddon` (relative to the parent's content area) and `PositionAddon` (screen position), and keeps the draw order.
 
-**What gets redone.** The whole tree is laid out each time. Work is only redone when its inputs changed:
+**What gets redone.** Element trees (a root and everything under it) do not affect each other, so only the trees that changed are laid out:
+- A request that names an element lays out that element's tree. The other trees keep their layout. Adding, removing, showing and hiding an element, a hover style that changes the layout, and UI.Component's reactive changes all name their element. So does a `UIUpdateEvent` with `Element` set.
+- A request with no element (`UIUpdateEvent` without `Element`), or a new size, lays out every tree.
+- The draw order is rebuilt across all trees only when a root was added, removed, shown or hidden, or when a laid out tree's elements or z-indexes changed. A text change in a small HUD tree next to a large menu costs about 0.01 ms instead of a full layout.
+
+Within a tree that is laid out, work is only redone when its inputs changed:
 - the text fit, when the text, width or font changes;
 - the nine patch texture, when the patch or size changes.
+
+Layout nodes are pooled and reused, so a layout makes almost no garbage.
 
 Layout does not draw text. It places it: the fitted text, its offset inside the element (after padding and `TextAlign`, on whole pixels), its inherited color and its font go on the `TextAddon` for the renderer.
 

@@ -119,7 +119,8 @@ namespace BlueJay.UI.Test
       layout.RequestLayout();
       layout.Update();
 
-      // Recorded to compare later changes against, nothing is asserted yet: each layout still makes a node per element
+      // The layout nodes are pooled, so a layout of an unchanged UI should make almost no garbage. It used to be
+      // about 243 KB for these 902 elements, one node and one child list per element
       const int runs = 20;
       var before = GC.GetAllocatedBytesForCurrentThread();
       for (var i = 0; i < runs; ++i)
@@ -129,6 +130,70 @@ namespace BlueJay.UI.Test
       }
       var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / runs;
       _output.WriteLine($"{layout.DrawOrder.Count} elements, {bytes / 1024.0:0.0} KB allocated per full layout");
+      Assert.True(bytes < 8 * 1024, $"A full layout of {layout.DrawOrder.Count} elements allocated {bytes / 1024.0:0.0} KB");
+    }
+
+    [Fact]
+    public void AChangeInASmallTreeDoesNotLayOutTheBigOnes()
+    {
+      // The two big panels stand for a menu, the small tree for a HUD whose score text changes every frame
+      BuildPanels();
+      var hud = Provider.AddContainer(new Style() { TextureFont = "Default", Width = 60 });
+      var score = Provider.AddText("Score 0", parent: hud);
+      Layout();
+
+      var layout = Provider.GetRequiredService<UILayoutService>();
+      const int runs = 50;
+
+      var watch = Stopwatch.StartNew();
+      for (var i = 0; i < runs; ++i)
+      {
+        layout.RequestLayout();
+        layout.Update();
+      }
+      var full = watch.Elapsed.TotalMilliseconds / runs;
+
+      watch.Restart();
+      for (var i = 0; i < runs; ++i)
+      {
+        var ta = score.GetAddon<BlueJay.UI.Addons.TextAddon>();
+        ta.Text = $"Score {i}";
+        score.Update(ta);
+        layout.RequestLayout(score);
+        layout.Update();
+      }
+      var partial = watch.Elapsed.TotalMilliseconds / runs;
+
+      _output.WriteLine($"{layout.DrawOrder.Count} elements in 3 trees: full layout {full:0.000} ms, layout of the 2 element tree {partial:0.000} ms");
+      Assert.True(partial < full / 2, $"Laying out the small tree took {partial:0.000} ms, a full layout {full:0.000} ms");
+    }
+
+    [Fact]
+    public void ALayoutDoesNotKeepRemovedElementsAlive()
+    {
+      // The pooled layout nodes must let go of their elements, or a removed element would live until the pool reused its node
+      var removed = AddAndRemovePanel();
+      Layout();
+
+      GC.Collect();
+      GC.WaitForPendingFinalizers();
+      GC.Collect();
+      Assert.False(removed.IsAlive);
+    }
+
+    /// <summary>
+    /// Lays out a small panel, then removes it, in its own method so no local keeps the panel alive
+    /// </summary>
+    /// <returns>Will return a weak reference to the removed panel</returns>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private WeakReference AddAndRemovePanel()
+    {
+      var root = Provider.AddContainer(new Style() { TextureFont = "Default" });
+      Provider.AddText("Gone soon", parent: root);
+      Layout();
+
+      Provider.RemoveUIEntity(root);
+      return new WeakReference(root);
     }
 
     [Fact]

@@ -7,7 +7,7 @@ using BlueJay.UI.Layout;
 namespace BlueJay.UI.Events.EventListeners
 {
   /// <summary>
-  /// Requests a layout when a UI entity is shown or hidden
+  /// Requests a layout of the element's tree when a UI entity is shown or hidden
   /// </summary>
   internal class UIActiveChangeEventListener : EventListener<ActiveChangeEvent>
   {
@@ -31,6 +31,6 @@ namespace BlueJay.UI.Events.EventListeners
 
     /// <inheritdoc />
     public override void Process(IEvent<ActiveChangeEvent> evt)
-      => _layout.RequestLayout();
+      => _layout.RequestLayout((IEntity)evt.Target!);
   }
 }

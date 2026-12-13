@@ -72,6 +72,9 @@ namespace BlueJay.UI.Factories
 
       entity.Add(new LineageAddon(parent));
       entity.Add(new LayoutAddon());
+
+      // Now that it is linked, only the tree it joined needs a layout
+      _layout.RequestLayout(entity);
       return entity;
     }
 

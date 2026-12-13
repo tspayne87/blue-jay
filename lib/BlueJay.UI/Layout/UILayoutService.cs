@@ -19,6 +19,11 @@ namespace BlueJay.UI.Layout
   /// the number of elements: work shared by siblings (stretch, row tops) is done once per parent. Text is not drawn here, only
   /// placed for <see cref="Systems.UIRenderingSystem"/>; the only texture layout makes is a nine patch background, and only
   /// when its nine patch or size changed. Hover changes that only change colors skip the layout, see <see cref="Repaint"/>.
+  /// Element trees (each root with its descendants) do not affect each other, so a request that names an element lays out
+  /// only that element's tree; the other trees keep their layout and only the draw order is rebuilt across all of them.
+  /// A request without an element, or a new size, lays out every tree.
+  /// The nodes and their child lists are pooled and reused by every layout, so once the UI has been laid out a layout of
+  /// the same or a smaller UI makes no garbage for them.
   /// </remarks>
   internal class UILayoutService
   {
@@ -53,7 +58,66 @@ namespace BlueJay.UI.Layout
       public int? InheritedTextureFontSize;
       public Color? InheritedTextColor;
       public TextAlign? InheritedTextAlign;
+
+      /// <summary>
+      /// Sets the node up for an element, clearing everything a previous layout left on it
+      /// </summary>
+      public void Reset(IEntity entity, Style style, Node? parent)
+      {
+        Entity = entity;
+        Style = style;
+        Parent = parent;
+        Children.Clear();
+        Padding = style.Padding ?? Padding.Zero;
+        IsAbsolute = style.Position == Position.Absolute;
+        IsText = entity.Contains<TextAddon>();
+        Grid = Point.Zero;
+        Width = 0;
+        Height = 0;
+        CellWidth = 0;
+        FieldWidth = 0;
+        Offset = Point.Zero;
+        RowTop = 0;
+        ScreenPosition = Vector2.Zero;
+        FittedText = string.Empty;
+        TextSize = Vector2.Zero;
+        Font = default;
+        HasFont = false;
+        InheritedFont = style.Font ?? parent?.InheritedFont;
+        InheritedTextureFont = style.TextureFont ?? parent?.InheritedTextureFont;
+        InheritedTextureFontSize = style.TextureFontSize ?? parent?.InheritedTextureFontSize;
+        InheritedTextColor = style.TextColor ?? parent?.InheritedTextColor;
+        InheritedTextAlign = style.TextAlign ?? parent?.InheritedTextAlign;
+      }
+
+      /// <summary>
+      /// Lets go of the element, its style and the other nodes, so a pooled node keeps nothing alive between layouts
+      /// </summary>
+      public void Release()
+      {
+        Entity = null!;
+        Style = null!;
+        Parent = null;
+        Children.Clear();
+        FittedText = string.Empty;
+        Font = default;
+      }
     }
+
+    /// <summary>
+    /// The nodes of the current layout in tree order, parents before children. Reused between layouts
+    /// </summary>
+    private readonly List<Node> _nodes = new List<Node>();
+
+    /// <summary>
+    /// Every node made so far, handed out again by each layout so a layout makes no new nodes once the UI has been laid out
+    /// </summary>
+    private readonly List<Node> _pool = new List<Node>();
+
+    /// <summary>
+    /// The pool keeps up to this many nodes past the ones the last layout used, so a UI that shrinks hands memory back
+    /// </summary>
+    private const int SparePoolNodes = 256;
 
     /// <summary>
     /// Every entity on the UI layer, including inactive ones (hidden roots are skipped while building the layout)
@@ -86,15 +150,67 @@ namespace BlueJay.UI.Layout
     private readonly List<(int ZIndex, int Index)> _order = new List<(int ZIndex, int Index)>();
 
     /// <summary>
+    /// Scratch list of every active element in tree order across all roots, the draw order is sorted from it
+    /// </summary>
+    private readonly List<IEntity> _treeOrder = new List<IEntity>();
+
+    /// <summary>
+    /// The active roots in the order the UI layer gives them, found again by every layout
+    /// </summary>
+    private readonly List<IEntity> _roots = new List<IEntity>();
+
+    /// <summary>
+    /// The elements of each laid out root in tree order with their z-index, kept so a layout of one root can rebuild the
+    /// draw order without laying out the others
+    /// </summary>
+    private readonly Dictionary<IEntity, RootElements> _rootElements = new Dictionary<IEntity, RootElements>();
+
+    /// <summary>
+    /// Scratch list of roots that are gone, removed from <see cref="_rootElements"/> after a layout
+    /// </summary>
+    private readonly List<IEntity> _goneRoots = new List<IEntity>();
+
+    /// <summary>
+    /// The roots of the trees that changed since the last layout, only these trees are laid out again
+    /// </summary>
+    private readonly HashSet<IEntity> _dirty = new HashSet<IEntity>();
+
+    /// <summary>
     /// The size of the last layout request
     /// </summary>
     private Size? _size;
 
     /// <summary>
-    /// If a layout has been requested and not run yet. The first update always lays out, so elements added before the
-    /// change listeners were registered are not missed
+    /// If every root needs a layout. The first update always lays out everything, so elements added before the change
+    /// listeners were registered are not missed
     /// </summary>
-    private bool _requested = true;
+    private bool _allDirty = true;
+
+    /// <summary>
+    /// If a root may have been added, removed, shown or hidden since the last layout, so the roots must be found again.
+    /// Otherwise a layout of some trees reuses the roots the last layout found
+    /// </summary>
+    private bool _rootsChanged = true;
+
+    /// <summary>
+    /// Counts the layouts, used to spot roots in <see cref="_rootElements"/> that a layout did not see
+    /// </summary>
+    private int _generation;
+
+    /// <summary>
+    /// If a layout has been requested and not run yet
+    /// </summary>
+    private bool _requested => _allDirty || _dirty.Count > 0;
+
+    /// <summary>
+    /// The elements of one root in tree order, and their z-index
+    /// </summary>
+    private sealed class RootElements
+    {
+      public readonly List<IEntity> Entities = new List<IEntity>();
+      public readonly List<int> ZIndexes = new List<int>();
+      public int Generation;
+    }
 
     /// <summary>
     /// The active elements in draw order, back to front: tree order, then stably sorted by z-index
@@ -128,15 +244,57 @@ namespace BlueJay.UI.Layout
     public void RequestLayout(Size size)
     {
       _size = size;
-      _requested = true;
+      _allDirty = true;
     }
 
     /// <summary>
-    /// Requests a layout at the last known size, it runs on the next layout update
+    /// Requests a layout of the tree an element belongs to, the other trees keep their layout. When the size changed
+    /// every tree is laid out
+    /// </summary>
+    /// <param name="size">The size of the area the UI is laid out in</param>
+    /// <param name="element">The element that changed</param>
+    public void RequestLayout(Size size, IEntity element)
+    {
+      if (_size != size)
+        RequestLayout(size);
+      else
+        RequestLayout(element);
+    }
+
+    /// <summary>
+    /// Requests a layout of every tree at the last known size, it runs on the next layout update
     /// </summary>
     public void RequestLayout()
     {
-      _requested = true;
+      _allDirty = true;
+    }
+
+    /// <summary>
+    /// Requests a layout of the tree an element belongs to at the last known size. Trees are laid out independently, so
+    /// the other trees keep their layout
+    /// </summary>
+    /// <param name="element">The element that changed, its root is found now while its parents are still linked</param>
+    public void RequestLayout(IEntity element)
+    {
+      var root = RootOf(element);
+
+      // A change on a root itself may be the root being added, shown or hidden
+      if (root == element)
+        _rootsChanged = true;
+
+      if (!_allDirty)
+        _dirty.Add(root);
+    }
+
+    /// <summary>
+    /// Finds the root of the tree an element belongs to
+    /// </summary>
+    private static IEntity RootOf(IEntity element)
+    {
+      var root = element;
+      while (root.TryGetAddon<LineageAddon>(out var la) && la.Parent != null)
+        root = la.Parent;
+      return root;
     }
 
     /// <summary>
@@ -168,7 +326,17 @@ namespace BlueJay.UI.Layout
     public void Forget(IEntity entity)
     {
       _drawOrder.Remove(entity);
-      _requested = true;
+
+      // The tree it leaves is laid out again. A removed root needs no layout, only to be dropped from the draw order
+      var root = RootOf(entity);
+      if (root != entity)
+        RequestLayout(root);
+      else
+      {
+        _dirty.Remove(entity);
+        _rootElements.Remove(entity);
+        _rootsChanged = true;
+      }
     }
 
     /// <summary>
@@ -179,8 +347,8 @@ namespace BlueJay.UI.Layout
     /// <param name="entity">The element whose current style changed</param>
     public void Repaint(IEntity entity)
     {
-      // A waiting layout works the colors out anyway
-      if (_requested)
+      // A waiting layout of this element's tree works the colors out anyway
+      if (_allDirty || (_dirty.Count > 0 && _dirty.Contains(RootOf(entity))))
         return;
 
       var parent = entity.TryGetAddon<LineageAddon>(out var la) ? la.Parent : null;
@@ -247,19 +415,22 @@ namespace BlueJay.UI.Layout
     public void Update()
     {
       if (_requested)
-      {
-        _requested = false;
         Run(_size ?? new Size(_screen.Width, _screen.Height));
-      }
     }
 
     /// <summary>
-    /// Lays out every active element tree at the given size
+    /// Lays out the requested element trees at the given size, every tree when the whole UI was asked for
     /// </summary>
     /// <param name="size">The size of the area the UI is laid out in</param>
     private void Run(Size size)
     {
-      var nodes = BuildNodes();
+      var full = _allDirty;
+      var findRoots = full || _rootsChanged;
+      _allDirty = false;
+      _rootsChanged = false;
+      _generation++;
+
+      var nodes = BuildNodes(full, findRoots);
 
       foreach (var node in nodes)
         if (node.Parent == null || node.Children.Count > 0)
@@ -295,24 +466,117 @@ namespace BlueJay.UI.Layout
       foreach (var node in nodes)
         Commit(node);
 
-      BuildDrawOrder(nodes);
+      // The draw order only changes when the roots or the elements of a laid out tree (or their z-index) did
+      if (RecordRootElements(nodes) || findRoots)
+        BuildDrawOrder();
+      ReleaseNodes(full);
     }
 
     /// <summary>
-    /// Flattens the active element trees into a list in tree order, parents before children
+    /// Finds the active roots, and flattens the trees to lay out into a list in tree order, parents before children.
+    /// A tree is laid out when every tree is, when it was requested, or when it has no layout yet (a root shown again)
     /// </summary>
-    /// <returns>Will return the nodes in tree order</returns>
-    private List<Node> BuildNodes()
+    /// <param name="full">If every tree is laid out</param>
+    /// <param name="findRoots">If the roots are found again, otherwise the roots the last layout found are used</param>
+    /// <returns>Will return the nodes in tree order, the list is reused by the next layout</returns>
+    private List<Node> BuildNodes(bool full, bool findRoots)
     {
-      var nodes = new List<Node>();
+      _nodes.Clear();
+      if (!findRoots)
+      {
+        foreach (var root in _roots)
+          if (_dirty.Contains(root))
+            AddNode(root, null, _nodes);
+        _dirty.Clear();
+        return _nodes;
+      }
+
+      _roots.Clear();
       foreach (var entity in _all)
       {
         if (!entity.Active || !entity.Contains<LineageAddon, StyleAddon>())
           continue;
-        if (entity.GetAddon<LineageAddon>().Parent == null)
-          AddNode(entity, null, nodes);
+        if (entity.GetAddon<LineageAddon>().Parent != null)
+          continue;
+
+        _roots.Add(entity);
+        if (full || _dirty.Contains(entity) || !_rootElements.ContainsKey(entity))
+          AddNode(entity, null, _nodes);
       }
-      return nodes;
+      _dirty.Clear();
+      return _nodes;
+    }
+
+    /// <summary>
+    /// Remembers the elements of each tree that was laid out, in tree order with their z-index, so a later layout of
+    /// another tree can still build the draw order. The nodes of one tree follow each other, starting with its root
+    /// </summary>
+    /// <returns>Will return true when a tree's elements or their z-indexes differ from what was recorded before</returns>
+    private bool RecordRootElements(List<Node> nodes)
+    {
+      var changed = false;
+      RootElements? current = null;
+      var index = 0;
+      for (var i = 0; i <= nodes.Count; ++i)
+      {
+        var node = i < nodes.Count ? nodes[i] : null;
+        if (node == null || node.Parent == null)
+        {
+          // A tree is done, anything past what it has now was left over from its last layout
+          if (current != null && current.Entities.Count > index)
+          {
+            current.Entities.RemoveRange(index, current.Entities.Count - index);
+            current.ZIndexes.RemoveRange(index, current.ZIndexes.Count - index);
+            changed = true;
+          }
+          if (node == null)
+            break;
+
+          if (!_rootElements.TryGetValue(node.Entity, out current))
+          {
+            current = new RootElements();
+            _rootElements.Add(node.Entity, current);
+            changed = true;
+          }
+          index = 0;
+        }
+
+        // Written over in place, so an unchanged tree is spotted without building a second list
+        if (index < current!.Entities.Count)
+        {
+          if (current.Entities[index] != node.Entity || current.ZIndexes[index] != node.Style.ZIndex)
+          {
+            current.Entities[index] = node.Entity;
+            current.ZIndexes[index] = node.Style.ZIndex;
+            changed = true;
+          }
+        }
+        else
+        {
+          current.Entities.Add(node.Entity);
+          current.ZIndexes.Add(node.Style.ZIndex);
+          changed = true;
+        }
+        index++;
+      }
+      return changed;
+    }
+
+    /// <summary>
+    /// Clears the nodes once the layout is written to the entities, so removed elements are not kept alive by the pool,
+    /// and trims the pool after a full layout when the UI got a lot smaller
+    /// </summary>
+    /// <param name="full">If every tree was laid out, only then is the node count the size of the whole UI</param>
+    private void ReleaseNodes(bool full)
+    {
+      foreach (var node in _nodes)
+        node.Release();
+
+      var keep = _nodes.Count + SparePoolNodes;
+      if (full && _pool.Count > keep)
+        _pool.RemoveRange(keep, _pool.Count - keep);
+
+      _nodes.Clear();
     }
 
     /// <summary>
@@ -320,21 +584,12 @@ namespace BlueJay.UI.Layout
     /// </summary>
     private void AddNode(IEntity entity, Node? parent, List<Node> nodes)
     {
-      var style = entity.GetAddon<StyleAddon>().CurrentStyle;
-      var node = new Node()
-      {
-        Entity = entity,
-        Style = style,
-        Parent = parent,
-        Padding = style.Padding ?? Padding.Zero,
-        IsAbsolute = style.Position == Position.Absolute,
-        IsText = entity.Contains<TextAddon>(),
-        InheritedFont = style.Font ?? parent?.InheritedFont,
-        InheritedTextureFont = style.TextureFont ?? parent?.InheritedTextureFont,
-        InheritedTextureFontSize = style.TextureFontSize ?? parent?.InheritedTextureFontSize,
-        InheritedTextColor = style.TextColor ?? parent?.InheritedTextColor,
-        InheritedTextAlign = style.TextAlign ?? parent?.InheritedTextAlign,
-      };
+      // Nodes are handed out in order, so the next one in the pool is the first one this layout has not used
+      if (nodes.Count == _pool.Count)
+        _pool.Add(new Node());
+
+      var node = _pool[nodes.Count];
+      node.Reset(entity, entity.GetAddon<StyleAddon>().CurrentStyle, parent);
       parent?.Children.Add(node);
       nodes.Add(node);
 
@@ -626,18 +881,38 @@ namespace BlueJay.UI.Layout
     /// <summary>
     /// Builds the draw order: tree order, stably sorted by z-index so later elements draw on top of earlier ones
     /// </summary>
-    private void BuildDrawOrder(List<Node> nodes)
+    private void BuildDrawOrder()
     {
       _order.Clear();
-      for (var i = 0; i < nodes.Count; ++i)
-        _order.Add((nodes[i].Style.ZIndex, i));
+      _treeOrder.Clear();
+      foreach (var root in _roots)
+      {
+        if (!_rootElements.TryGetValue(root, out var elements))
+          continue;
+
+        elements.Generation = _generation;
+        for (var i = 0; i < elements.Entities.Count; ++i)
+        {
+          _order.Add((elements.ZIndexes[i], _treeOrder.Count));
+          _treeOrder.Add(elements.Entities[i]);
+        }
+      }
 
       // List.Sort is not stable, so the tree index breaks ties to keep tree order within a z-index
       _order.Sort();
 
       _drawOrder.Clear();
       foreach (var (_, index) in _order)
-        _drawOrder.Add(nodes[index].Entity);
+        _drawOrder.Add(_treeOrder[index]);
+      _treeOrder.Clear();
+
+      // Roots that were hidden or removed are not kept
+      foreach (var (root, elements) in _rootElements)
+        if (elements.Generation != _generation)
+          _goneRoots.Add(root);
+      foreach (var root in _goneRoots)
+        _rootElements.Remove(root);
+      _goneRoots.Clear();
     }
   }
 }
