@@ -44,9 +44,9 @@ namespace BlueJay.Shared.Views
       serviceProvider.AddSystem<BallSystem>();
 
       // Rendering systems
+      // BreakoutRenderingSystem draws the paddle, ball and blocks, and the UI draws itself (backgrounds, nine patches, text
+      // and images), registered last so it sits on top of the game. The common RenderingSystem has nothing left to draw
       serviceProvider.AddSystem<BreakoutRenderingSystem>();
-      serviceProvider.AddSystem<RenderingSystem>();
-      // The UI draws its own backgrounds and nine patches, registered last so it sits on top of the game
       serviceProvider.AddUIRenderSystems();
 
       // Add event listeners that could happen in the system

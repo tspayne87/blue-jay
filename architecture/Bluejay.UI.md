@@ -4,7 +4,7 @@ The bluejay UI is meant to allow for quick and easy creation of UI elements for 
 ## Setup
 - `AddUI()` on the service collection registers the `UIService` and the per-view layout, pointer and element factory services. It is required.
 - `AddUISystems()` adds layout, `AddUIRenderSystems()` draws the UI, and `AddUIMouseSupport()`, `AddUITouchSupport()` and `AddUIKeyboardSupport()` add input.
-- A view that shows UI needs `AddUIRenderSystems()`. The common `RenderingSystem` only draws an element's image or sprite, never its text, background or nine patch. Register the UI renderer after the game's renderers so the UI is drawn on top.
+- A view that shows UI needs `AddUIRenderSystems()`, which draws everything on the UI layer: backgrounds, nine patches, images, sprites and text. `AddUI()` registers a `SeparatelyDrawnLayer` for the UI layer, so the common `RenderingSystem` skips UI elements and nothing is drawn twice in views that run both. Register the UI renderer after the game's renderers so the UI is drawn on top.
 
 ## Elements
 Elements can be added into each other and need to know about their children as well as the child knowing about its parent.  Elements will be styled with vary basic styles see the style class in the project for more details.

@@ -21,3 +21,17 @@ Every subscription the UI makes belongs to an element and is disposed with it. A
 
 ## Common Components
 This project also addes in basic common components that can be included into projects.
+
+## Possible Future Features
+This is a list of posible feature that could come to the UI component system
+
+- state styles (pressed, focused, disabled)
+- overflow and clipping
+- flex-style stacking
+- min/max sizes and margin
+- keyboard and gamepad navigation
+- UI scaling
+- themes
+- rich text
+- a visible flag
+- debug tooling

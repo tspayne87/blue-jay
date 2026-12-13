@@ -30,8 +30,8 @@ namespace BlueJay.Shared.Views
       serviceProvider.AddSystem<TopRectangleDrawSystem>();
       serviceProvider.AddSystem<BottomRectangleDrawSystem>();
 
+      // The rectangles have their own draw systems and the UI draws itself, so the common RenderingSystem is not needed
       serviceProvider.AddUIRenderSystems();
-      serviceProvider.AddSystem<RenderingSystem>();
 
       var entities = serviceProvider.GetRequiredService<IEntityCollection>();
       entities.AddTopEntity(new Size(100, 50), new Vector2(200, 200), Color.Blue);

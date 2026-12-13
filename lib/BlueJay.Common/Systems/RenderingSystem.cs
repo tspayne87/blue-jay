@@ -18,7 +18,8 @@ namespace BlueJay.Common.Systems
   ///   <item><see cref="SpriteEffectsAddon"/> flips it</item>
   ///   <item><see cref="FrameAddon"/> with <see cref="SpriteSheetAddon"/> draws one frame of a sprite sheet</item>
   /// </list>
-  /// When an <see cref="ICamera"/> is registered its transform is applied to everything drawn.
+  /// When an <see cref="ICamera"/> is registered its transform is applied to everything drawn. Layers named by a registered
+  /// <see cref="SeparatelyDrawnLayer"/> (such as the UI's) are skipped, since their own draw system draws them.
   /// </remarks>
   public class RenderingSystem : IDrawSystem
   {
@@ -30,7 +31,7 @@ namespace BlueJay.Common.Systems
     /// <summary>
     /// The entities to draw
     /// </summary>
-    private readonly IQuery<PositionAddon, TextureAddon> _entities;
+    private readonly IQuery _entities;
 
     /// <summary>
     /// The camera whose transform is applied, if one is registered
@@ -43,10 +44,13 @@ namespace BlueJay.Common.Systems
     /// <param name="batch">The sprite batch to draw with</param>
     /// <param name="entities">The entities to draw</param>
     /// <param name="camera">The camera to draw through, optional</param>
-    public RenderingSystem(ISpriteBatchContainer batch, IQuery<PositionAddon, TextureAddon> entities, ICamera? camera = null)
+    /// <param name="separatelyDrawn">Layers drawn by their own draw system, which are skipped</param>
+    public RenderingSystem(ISpriteBatchContainer batch, IQuery<PositionAddon, TextureAddon> entities, ICamera? camera = null,
+      IEnumerable<SeparatelyDrawnLayer>? separatelyDrawn = null)
     {
       _batch = batch;
-      _entities = entities;
+      var skip = separatelyDrawn?.Select(x => x.Name).Distinct().ToArray() ?? [];
+      _entities = skip.Length > 0 ? entities.ExcludeLayer(skip) : entities;
       _camera = camera;
     }
 

@@ -5,7 +5,7 @@ The common library is meant to be a collection of systems and addons that can be
 Position, velocity, size, bounds, color, texture, sprite effects, sprite sheet, frame and debug addons. `VelocityAddon` is in units per second.
 
 ## Systems
-- `RenderingSystem` draws entities with a position and a texture, using the color, size, sprite effects and sprite sheet frame addons when present, and the camera transform when an `ICamera` is registered.
+- `RenderingSystem` draws entities with a position and a texture, using the color, size, sprite effects and sprite sheet frame addons when present, and the camera transform when an `ICamera` is registered. It skips the layers named by registered `SeparatelyDrawnLayer` singletons, which have draw systems of their own; the UI registers its layer this way.
 - `VelocitySystem` moves entities by their velocity scaled by the frame time.
 - `FrameUpdateSystem` advances sprite sheet frames, catching up when a frame took longer than one animation step.
 - `FPSSystem` shows the frames drawn per second.

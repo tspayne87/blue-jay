@@ -71,6 +71,24 @@ namespace BlueJay.Common.Test
     }
 
     [Fact]
+    public void LayersDrawnSeparatelyAreSkipped()
+    {
+      var entities = Provider.GetRequiredService<IEntityCollection>();
+      var game = entities.Add(entities.Create(), "Game");
+      game.Add(new PositionAddon(new Vector2(1, 1)));
+      game.Add(new TextureAddon(_texture));
+      var ui = entities.Add(entities.Create(), "UI");
+      ui.Add(new PositionAddon(new Vector2(2, 2)));
+      ui.Add(new TextureAddon(_texture));
+
+      var layers = new[] { new SeparatelyDrawnLayer("UI"), new SeparatelyDrawnLayer("UI") };
+      new RenderingSystem(_batch.Object, Provider.GetRequiredService<IQuery<PositionAddon, TextureAddon>>(), separatelyDrawn: layers).OnDraw();
+
+      _batch.Verify(x => x.Draw(_texture, new Vector2(1, 1), null, Color.White, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0f), Times.Once());
+      _batch.Verify(x => x.Draw(_texture, new Vector2(2, 2), null, It.IsAny<Color>(), It.IsAny<float>(), It.IsAny<Vector2>(), It.IsAny<float>(), It.IsAny<SpriteEffects>(), It.IsAny<float>()), Times.Never());
+    }
+
+    [Fact]
     public void SystemsWithOptionalDependenciesAreCreatedWithoutThem()
     {
       // AddSystem creates systems this way, nothing registers a camera or a game here

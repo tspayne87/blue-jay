@@ -1,4 +1,5 @@
-﻿using BlueJay.UI.Events;
+﻿using BlueJay.Common.Systems;
+using BlueJay.UI.Events;
 using BlueJay.UI.Factories;
 using BlueJay.UI.Layout;
 using BlueJay.UI.Services;
@@ -27,6 +28,10 @@ namespace BlueJay.UI
       serviceCollection.TryAddScoped<UIPointerRouter>();
       serviceCollection.TryAddScoped<IUIEntityFactory, UIEntityFactory>();
       serviceCollection.TryAddSingleton<UIService>();
+
+      // The UI draws its own layer, including images and sprites, so the common RenderingSystem must not draw them again
+      if (!serviceCollection.Any(x => x.ServiceType == typeof(SeparatelyDrawnLayer) && x.ImplementationInstance is SeparatelyDrawnLayer layer && layer.Name == UIStatic.LayerName))
+        serviceCollection.AddSingleton(new SeparatelyDrawnLayer(UIStatic.LayerName));
       return serviceCollection;
     }
   }
