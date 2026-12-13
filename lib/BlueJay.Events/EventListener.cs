@@ -1,5 +1,6 @@
 ﻿using BlueJay.Events.Interfaces;
 using System;
+using System.Collections.Concurrent;
 
 namespace BlueJay.Events
 {
@@ -10,6 +11,12 @@ namespace BlueJay.Events
   /// <typeparam name="T">The event that has been triggered</typeparam>
   public abstract class EventListener<T> : IEventListener<T>
   {
+    /// <summary>
+    /// Listener types that override a ShouldProcess method, by type. Their target check may not be the whole story, so
+    /// the queue gives them every event
+    /// </summary>
+    private static readonly ConcurrentDictionary<Type, bool> _overridesShouldProcess = new ConcurrentDictionary<Type, bool>();
+
     /// <summary>
     /// The target this listener is limited to, see <see cref="ShouldProcess(IEvent{T})"/>
     /// </summary>
@@ -24,6 +31,10 @@ namespace BlueJay.Events
     /// The target this listener is limited to. Setting a target limits the listener to events dispatched to it,
     /// setting null removes the limit so every event is received.
     /// </summary>
+    /// <remarks>
+    /// Set it before the listener is added: the queue files a listener under its target when it is added, so events for
+    /// other targets never reach it. Listeners that override <c>ShouldProcess</c> are not filed and see every event.
+    /// </remarks>
     public object? ProcessTarget
     {
       get => _processTarget;
@@ -43,6 +54,23 @@ namespace BlueJay.Events
     {
       _processTarget = target;
       _filterByTarget = true;
+    }
+
+    /// <inheritdoc />
+    bool IEventListener.TryGetTarget(out object? target)
+    {
+      target = _processTarget;
+      return _filterByTarget && !_overridesShouldProcess.GetOrAdd(GetType(), OverridesShouldProcess);
+    }
+
+    /// <summary>
+    /// Finds out if a listener type overrides either ShouldProcess method
+    /// </summary>
+    private static bool OverridesShouldProcess(Type type)
+    {
+      var typed = type.GetMethod(nameof(ShouldProcess), new[] { typeof(IEvent<T>) });
+      var untyped = type.GetMethod(nameof(ShouldProcess), new[] { typeof(IEvent) });
+      return typed?.DeclaringType != typeof(EventListener<T>) || untyped?.DeclaringType != typeof(EventListener<T>);
     }
 
     /// <summary>

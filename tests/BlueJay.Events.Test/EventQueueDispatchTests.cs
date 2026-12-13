@@ -322,6 +322,91 @@ namespace BlueJay.Events.Test
       Assert.Equal(new[] { "a", "b", "c" }, calls);
     }
 
+    [Fact]
+    public void TargetedAndSharedListenersRunTogetherInWeightOrder()
+    {
+      var target = new object();
+      var calls = new List<string>();
+      _queue.AddEventListener<int>(x => { calls.Add("shared 2"); return true; }, 2);
+      _queue.AddEventListener<int>(x => { calls.Add("target 1"); return true; }, target, 1);
+      _queue.AddEventListener<int>(x => { calls.Add("shared 0"); return true; }, 0);
+      _queue.AddEventListener<int>(x => { calls.Add("target 3"); return true; }, target, 3);
+      _queue.AddEventListener<int>(x => { calls.Add("other"); return true; }, new object(), 1);
+
+      _queue.DispatchEventNow(5, target);
+      Assert.Equal(new[] { "shared 0", "target 1", "shared 2", "target 3" }, calls);
+    }
+
+    [Fact]
+    public void StoppingInATargetedListenerStopsTheSharedOnesAfterIt()
+    {
+      var target = new object();
+      var calls = new List<string>();
+      _queue.AddEventListener<int>(x => { calls.Add("target"); return false; }, target, 1);
+      _queue.AddEventListener<int>(x => { calls.Add("shared"); return true; }, 2);
+
+      Assert.False(_queue.DispatchEventNow(5, target));
+      Assert.Equal(new[] { "target" }, calls);
+    }
+
+    private class WideListener : EventListener<int>
+    {
+      public int Count { get; private set; }
+      public WideListener(object target) { ProcessTarget = target; }
+      public override bool ShouldProcess(IEvent<int> evt) => true;
+      public override void Process(IEvent<int> evt) => ++Count;
+    }
+
+    [Fact]
+    public void AListenerThatDecidesForItselfSeesEveryTarget()
+    {
+      // Overriding ShouldProcess means the target is not the whole rule, so the queue does not file it under its target
+      var listener = new WideListener(new object());
+      _queue.AddEventListener(listener);
+
+      _queue.DispatchEventNow(5, new object());
+      _queue.DispatchEventNow(5);
+      Assert.Equal(2, listener.Count);
+    }
+
+    [Fact]
+    public void ADispatchInsideAListenerDoesNotChangeTheOuterEvent()
+    {
+      var outer = new object();
+      var inner = new object();
+      object? seenAfter = null;
+      var innerRan = false;
+      _queue.AddEventListener<int>((x, t) =>
+      {
+        _queue.DispatchEventNow(x + 1, inner);
+        return true;
+      }, outer, 1);
+      _queue.AddEventListener<int>((x, t) => { innerRan = true; return false; }, inner);
+      _queue.AddEventListener<int>((x, t) => { seenAfter = t; return true; }, outer, 2);
+
+      Assert.True(_queue.DispatchEventNow(1, outer));
+      Assert.True(innerRan);
+      Assert.Same(outer, seenAfter);
+    }
+
+    [Fact]
+    public void RemovingTheLastListenerOfATargetLeavesNoListeners()
+    {
+      var target = new object();
+      var calls = 0;
+      var subscription = _queue.AddEventListener<int>(x => { calls++; return true; }, target);
+      subscription.Dispose();
+      subscription.Dispose();
+
+      Assert.False(_queue.HasListeners<int>());
+      _queue.DispatchEventNow(5, target);
+      Assert.Equal(0, calls);
+
+      _queue.AddEventListener<int>(x => { calls++; return true; }, target);
+      _queue.DispatchEventNow(5, target);
+      Assert.Equal(1, calls);
+    }
+
     private class TargetedListener : EventListener<int>
     {
       public readonly List<object?> Targets = new List<object?>();

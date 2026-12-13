@@ -72,6 +72,19 @@ namespace BlueJay.Events
     public void Dispose() => IsCancelled = true;
 
     /// <summary>
+    /// Points a reused event at new data, used by immediate dispatches that keep a few events to hand out again
+    /// </summary>
+    /// <param name="data">The event data</param>
+    /// <param name="target">The target of the event</param>
+    internal void Set(T data, object? target)
+    {
+      Data = data;
+      Name = data != null ? data.GetType().Name : string.Empty;
+      Target = target;
+      Reset();
+    }
+
+    /// <summary>
     /// Resets the event so the queue can send the same instance again, used for the lifecycle events
     /// </summary>
     internal void Reset()

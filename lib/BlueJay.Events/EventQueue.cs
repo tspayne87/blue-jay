@@ -14,6 +14,10 @@ namespace BlueJay.Events
   /// Listeners are looked up by the runtime type of the event data, so an event dispatched through a base type or
   /// <see cref="object"/> reaches the listeners for its actual type. Listener lists are copied when they change, so
   /// listeners can add or remove listeners while an event is being processed without skipping anyone.
+  /// Listeners limited to one target are filed under it (see <see cref="TypeListeners"/>), so dispatching to one element
+  /// only asks that element's listeners and the ones that see every event, and adding or removing an element's listener
+  /// only copies that element's list.
+  /// Immediate dispatches reuse their event objects once the dispatch returns, so a listener must not keep the event.
   /// An immediate event dispatched when no listener exists for its type is skipped. A delayed event is always queued
   /// and goes to whichever listeners exist when its delay ends.
   /// </remarks>
@@ -77,7 +81,7 @@ namespace BlueJay.Events
     /// <summary>
     /// All the handlers we are dealing with when processing events
     /// </summary>
-    private readonly Dictionary<Type, EventListenerWeight[]> _handlers = new Dictionary<Type, EventListenerWeight[]>();
+    private readonly Dictionary<Type, TypeListeners> _handlers = new Dictionary<Type, TypeListeners>();
 
     /// <summary>
     /// Constructor meant to inject various services for use inside the class
@@ -101,15 +105,22 @@ namespace BlueJay.Events
         return true;
 
       var type = evt.GetType();
-      if (!_handlers.TryGetValue(type, out var handlers) || handlers.Length == 0)
+      if (!_handlers.TryGetValue(type, out var handlers) || handlers.Count == 0)
         return true;
 
-      var @event = type == typeof(T)
-        ? new Event<T>(evt, target)
-        : _eventFactories.GetOrAdd(type, BuildEventFactory)(evt, target, 0);
+      if (type != typeof(T))
+      {
+        var built = _eventFactories.GetOrAdd(type, BuildEventFactory)(evt, target, 0);
+        RunHandlers(built, handlers);
+        return !built.IsComplete;
+      }
 
-      RunHandlers(@event, type);
-      return !@event.IsComplete;
+      // The event does not outlive the dispatch, so it goes back to the pool for the next one
+      var @event = EventPool<T>.Rent(evt, target);
+      RunHandlers(@event, handlers);
+      var complete = @event.IsComplete;
+      EventPool<T>.Return(@event);
+      return !complete;
     }
 
     /// <inheritdoc />
@@ -133,7 +144,7 @@ namespace BlueJay.Events
 
       // Immediate events with no listener are skipped so they cost nothing. Delayed events are always queued and
       // matched to listeners when they fire, so a listener added during the delay still receives them.
-      if (timeout <= 0 && (!_handlers.TryGetValue(type, out var handlers) || handlers.Length == 0))
+      if (timeout <= 0 && (!_handlers.TryGetValue(type, out var handlers) || handlers.Count == 0))
         return _noopUnsubscriber;
 
       // Build the event around the runtime type so the listeners registered for that type can read it
@@ -155,7 +166,7 @@ namespace BlueJay.Events
 
     /// <inheritdoc />
     public bool HasListeners<T>()
-      => _handlers.TryGetValue(typeof(T), out var handlers) && handlers.Length > 0;
+      => _handlers.TryGetValue(typeof(T), out var handlers) && handlers.Count > 0;
 
     /// <inheritdoc />
     public IDisposable AddEventListener<T>(IEventListener<T> handler, int? weight = null)
@@ -163,20 +174,11 @@ namespace BlueJay.Events
       var type = typeof(T);
       var entry = new EventListenerWeight(handler, weight ?? _nullWeight++, _sequence++);
 
-      // Copy on write, a dispatch already walking the old array is not affected
-      _handlers.TryGetValue(type, out var current);
-      current ??= [];
-      var index = current.Length;
-      while (index > 0 && entry.RunsBefore(current[index - 1]))
-        --index;
+      if (!_handlers.TryGetValue(type, out var listeners))
+        _handlers[type] = listeners = new TypeListeners();
+      listeners.Add(entry);
 
-      var updated = new EventListenerWeight[current.Length + 1];
-      Array.Copy(current, 0, updated, 0, index);
-      updated[index] = entry;
-      Array.Copy(current, index, updated, index + 1, current.Length - index);
-      _handlers[type] = updated;
-
-      return new Unsubscriber(_handlers, entry, type);
+      return new Unsubscriber(listeners, entry);
     }
 
     /// <inheritdoc />
@@ -272,23 +274,30 @@ namespace BlueJay.Events
         return;
       }
 
-      if (evt is IInternalEvent typedEvt)
-        RunHandlers(evt, typedEvt.DataType);
+      if (evt is IInternalEvent typedEvt && _handlers.TryGetValue(typedEvt.DataType, out var handlers))
+        RunHandlers(evt, handlers);
     }
 
     /// <summary>
     /// Runs every listener for the event's type in weight order, until one stops propagation
     /// </summary>
     /// <param name="evt">The event to hand to the listeners</param>
-    /// <param name="type">The data type the listeners are registered under</param>
-    private void RunHandlers(IEvent evt, Type type)
+    /// <param name="listeners">The listeners of the event's data type</param>
+    private static void RunHandlers(IEvent evt, TypeListeners listeners)
     {
-      if (!_handlers.TryGetValue(type, out var handlers))
-        return;
-
-      // The array is never changed in place, listeners added or removed while processing make a new one
-      foreach (var handler in handlers)
+      // Two lists can take the event: the shared listeners and the ones filed under its target. Both are sorted, so they
+      // are walked together in weight order. The arrays are never changed in place, listeners added or removed while
+      // processing make new ones
+      var shared = listeners.Shared;
+      var filed = listeners.For(evt.Target);
+      var i = 0;
+      var j = 0;
+      while (i < shared.Length || j < filed.Length)
       {
+        var handler = j >= filed.Length || (i < shared.Length && shared[i].RunsBefore(filed[j]))
+          ? shared[i++]
+          : filed[j++];
+
         if (!handler.Removed && handler.EventListener.ShouldProcess(evt))
         {
           handler.EventListener.Process(evt);
@@ -425,9 +434,9 @@ namespace BlueJay.Events
     private class Unsubscriber : IDisposable
     {
       /// <summary>
-      /// The handlers that exist in the system
+      /// The listeners of the event type the listener was added for
       /// </summary>
-      private readonly Dictionary<Type, EventListenerWeight[]> _handlers;
+      private readonly TypeListeners _listeners;
 
       /// <summary>
       /// The listener entry we will need to remove when the time comes
@@ -435,21 +444,14 @@ namespace BlueJay.Events
       private readonly EventListenerWeight _entry;
 
       /// <summary>
-      /// The current handler key we are working with
-      /// </summary>
-      private readonly Type _key;
-
-      /// <summary>
       /// Constructor meant to inject various pieces to find out where to remove certain things
       /// </summary>
-      /// <param name="handlers">The handlers that exist in the system</param>
+      /// <param name="listeners">The listeners of the event type the listener was added for</param>
       /// <param name="entry">The listener entry to remove</param>
-      /// <param name="key">The event type the listener was added for</param>
-      internal Unsubscriber(Dictionary<Type, EventListenerWeight[]> handlers, EventListenerWeight entry, Type key)
+      internal Unsubscriber(TypeListeners listeners, EventListenerWeight entry)
       {
-        _handlers = handlers;
+        _listeners = listeners;
         _entry = entry;
-        _key = key;
       }
 
       /// <summary>
@@ -461,18 +463,52 @@ namespace BlueJay.Events
           return;
         _entry.Removed = true;
 
-        if (!_handlers.TryGetValue(_key, out var current))
-          return;
+        // Copy on write, a dispatch already walking the old list skips the entry through the removed flag
+        _listeners.Remove(_entry);
+      }
+    }
 
-        var index = Array.IndexOf(current, _entry);
-        if (index < 0)
-          return;
+    /// <summary>
+    /// Events kept for immediate dispatches of one data type. An immediate event is done with once the dispatch returns,
+    /// so it can be handed out again. Nested dispatches of the same type each rent their own
+    /// </summary>
+    private static class EventPool<T>
+    {
+      /// <summary>
+      /// The most events kept, enough for nested dispatches such as bubbling
+      /// </summary>
+      private const int MaxKept = 8;
 
-        // Copy on write, a dispatch already walking the old array skips the entry through the removed flag
-        var updated = new EventListenerWeight[current.Length - 1];
-        Array.Copy(current, 0, updated, 0, index);
-        Array.Copy(current, index + 1, updated, index, current.Length - index - 1);
-        _handlers[_key] = updated;
+      /// <summary>
+      /// The kept events, per thread since dispatching is only safe from one thread per queue
+      /// </summary>
+      [ThreadStatic]
+      private static Stack<Event<T>>? _kept;
+
+      /// <summary>
+      /// Gets an event for the data, reusing a kept one when there is one
+      /// </summary>
+      public static Event<T> Rent(T data, object? target)
+      {
+        if (_kept != null && _kept.TryPop(out var evt))
+        {
+          evt.Set(data, target);
+          return evt;
+        }
+        return new Event<T>(data, target);
+      }
+
+      /// <summary>
+      /// Keeps an event for the next dispatch, letting go of its data and target so they are not kept alive
+      /// </summary>
+      public static void Return(Event<T> evt)
+      {
+        _kept ??= new Stack<Event<T>>(MaxKept);
+        if (_kept.Count < MaxKept)
+        {
+          evt.Set(default!, null);
+          _kept.Push(evt);
+        }
       }
     }
   }

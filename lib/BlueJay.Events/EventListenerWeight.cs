@@ -31,6 +31,16 @@ namespace BlueJay.Events
     public bool Removed { get; set; }
 
     /// <summary>
+    /// If the listener is filed under <see cref="Target"/>, so only events for that target reach it
+    /// </summary>
+    public bool Filed { get; }
+
+    /// <summary>
+    /// The target the listener is filed under, null meaning events without a target
+    /// </summary>
+    public object? Target { get; }
+
+    /// <summary>
     /// Constructor meant to be a builder for the object
     /// </summary>
     /// <param name="eventListener">The event listener that should be used</param>
@@ -41,6 +51,8 @@ namespace BlueJay.Events
       EventListener = eventListener;
       Weight = weight;
       Sequence = sequence;
+      Filed = eventListener.TryGetTarget(out var target);
+      Target = target;
     }
 
     /// <summary>

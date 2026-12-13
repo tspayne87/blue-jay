@@ -19,6 +19,13 @@
     /// <param name="evt">The event that is being processed</param>
     /// <returns>Will return a boolean determining if we should process the event listener</returns>
     internal bool ShouldProcess(IEvent evt);
+
+    /// <summary>
+    /// The target the queue can file this listener under, so events for other targets never ask it
+    /// </summary>
+    /// <param name="target">The target, null meaning only events dispatched without a target</param>
+    /// <returns>Will return false when the listener has to see every event of its type</returns>
+    internal bool TryGetTarget(out object? target);
   }
 
   /// <summary>
