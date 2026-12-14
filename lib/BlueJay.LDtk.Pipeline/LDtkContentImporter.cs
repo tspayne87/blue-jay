@@ -1,40 +1,31 @@
-﻿using System;
-using System.IO;
-using Newtonsoft.Json;
+using System.Text.Json;
 using Microsoft.Xna.Framework.Content.Pipeline;
 
-using TImport = System.String;
+namespace BlueJay.LDtk.Pipeline;
 
-namespace BlueJay.LDtk.Pipeline
+/// <summary>
+/// Reads an <c>.ldtk</c> project file and checks that it is JSON
+/// </summary>
+[ContentImporter(new[] { ".ldtk" }, DisplayName = "LDtk Importer - BlueJay", DefaultProcessor = nameof(LDtkContentProcessor))]
+public class LDtkContentImporter : ContentImporter<string>
 {
-  [ContentImporter(".ldtk", DisplayName = "LDtk Importer - BlueJay", DefaultProcessor = nameof(LDtkContentProcessor))]
-  public class LDtkContentImporter : ContentImporter<TImport>
+  /// <inheritdoc />
+  public override string Import(string filename, ContentImporterContext context)
   {
-    public override TImport Import(string filename, ContentImporterContext context)
-    {
-      Console.WriteLine($"Importing LDtk file: {filename}");
-      string json = File.ReadAllText(filename);
-      ThrowIfInvalidJson(json);
-      return json;
-    }
+    context.Logger.Log(LogLevel.Info, $"Importing LDtk project {filename}");
 
-    private void ThrowIfInvalidJson(string json)
-    {
-      //  Ensure there's actually data in the file.
-      if (string.IsNullOrEmpty(json))
-      {
-        throw new InvalidContentException("The JSON file is empty");
-      }
+    var json = File.ReadAllText(filename);
+    if (string.IsNullOrWhiteSpace(json))
+      throw new InvalidContentException("The LDtk project is empty.", new ContentIdentity(filename));
 
-      //  Attempt to parse the data as a JsonDocument. If it fails, return false.
-      try
-      {
-        _ = JsonConvert.DeserializeObject(json);
-      }
-      catch (Exception ex)
-      {
-        throw new InvalidContentException("This does not appear to be valid JSON. See inner exception for details", ex);
-      }
+    try
+    {
+      using var _ = JsonDocument.Parse(json);
     }
+    catch (JsonException ex)
+    {
+      throw new InvalidContentException($"The LDtk project is not valid JSON: {ex.Message}", new ContentIdentity(filename), ex);
+    }
+    return json;
   }
 }

@@ -1,7 +1,7 @@
-namespace BlueJay.LDtk.Pipeline
-{
-  public class LDtkData
-  {
-    public string Json { get; set; }
-  }
-}
+namespace BlueJay.LDtk.Pipeline;
+
+/// <summary>
+/// The processed LDtk project: its JSON, unchanged
+/// </summary>
+/// <param name="Json">The project JSON</param>
+public record LDtkData(string Json);

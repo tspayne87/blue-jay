@@ -22,7 +22,7 @@ An entity has its definition's `Identifier`, its `Iid`, its `Size` and its `Posi
 - **Baking.** `CreateTexture` still bakes a layer into a render target the size of the layer. The caller owns it and should dispose it; its contents can be lost if the graphics device is reset. `DrawTiles` draws a layer into a sprite batch the caller has begun.
 
 ## Sample
-`LDtkView` in `BlueJay.Shared` loads `SampleMap` through `ILDtkService`. Its listeners turn the queued events into entities: each level gets an `LDtkLevelAddon` for its background, each tile layer an `LDtkTileLayerAddon` on its own entity layer, and each map entity that LDtk shows as a tile is drawn by the common `RenderingSystem` as its `Tile`, one frame of its tileset. Tilesets the map uses must be in `Content.mgcb`.
+`LDtkView` in `BlueJay.Shared` loads `SampleMap` through `ILDtkService`. Its listeners turn the queued events into entities: each level gets an `LDtkLevelAddon` for its background, each tile layer an `LDtkTileLayerAddon` on its own entity layer, and each map entity that LDtk shows as a tile is drawn by the common `RenderingSystem` as its `Tile`, one frame of its tileset. The pipeline builds the tilesets the map uses, so `Content.mgcb` only lists the map (see `BlueJay.LDtk.Pipeline.md`).
 
 ## Fields
 An entity's `Fields` are read the first time they are asked for. LDtk saves each value as JSON in its own shape, and `FieldReader` turns it into a typed field:
