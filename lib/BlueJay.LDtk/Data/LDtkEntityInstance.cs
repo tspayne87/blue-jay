@@ -35,6 +35,32 @@ internal class LDtkEntityInstance : ILDtkEntityInstance
   public string Iid => Instance.Iid;
 
   /// <inheritdoc />
+  public LDtkTile? Tile
+  {
+    get
+    {
+      if (_tileRead)
+        return _tile;
+      _tileRead = true;
+
+      var rect = Instance.Tile;
+      if (rect != null)
+        _tile = new LDtkTile(_project.LoadTileset(_project.GetTileset(rect.TilesetUid)), new Rectangle((int)rect.X, (int)rect.Y, (int)rect.W, (int)rect.H));
+      return _tile;
+    }
+  }
+
+  /// <summary>
+  /// The editor tile, read the first time it is asked for so its tileset is only loaded when it is used
+  /// </summary>
+  private LDtkTile? _tile;
+
+  /// <summary>
+  /// If <see cref="_tile"/> has been read
+  /// </summary>
+  private bool _tileRead;
+
+  /// <inheritdoc />
   public Point Size => new Point((int)Instance.Width, (int)Instance.Height);
 
   /// <inheritdoc />

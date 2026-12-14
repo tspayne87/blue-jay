@@ -12,10 +12,17 @@ The LDTK schema comes from the ./ldtk.schema.json file when data needs to be upd
 - Paths in the project (tilesets) are relative to the project's asset folder. They become asset names without their extension, with `..` resolved: `../Tiles/dungeon.png` in `Maps/World` is `Tiles/dungeon`.
 
 ## Entities
-An entity has its definition's `Identifier`, its `Iid`, its `Size` and its `Position`. LDtk saves the position of the entity's pivot; `Position` is moved back by the pivot to the entity's top left corner, so it can be drawn from directly.
+An entity has its definition's `Identifier`, its `Iid`, its `Size` and its `Position`. LDtk saves the position of the entity's pivot; `Position` is moved back by the pivot to the entity's top left corner, so it can be drawn from directly. `Tile` is the tile LDtk shows for the entity in the editor (its definition's tile, or the one from its tile field), null when it is shown as a shape; its tileset is loaded the first time it is asked for.
+
+## Drawing
+- **Placement.** A level has its `WorldPosition` and `Size`; a layer has its `Level`, its `Offset` (the layer definition's offset plus its own), `GridSize` and `Size`. Entity positions are relative to their level, so a thing is drawn at the level's world position plus the layer offset plus its own position.
+- **Tile layers.** Give an entity a `PositionAddon` (where the world's origin is drawn) and an `LDtkTileLayerAddon` (the layer, its tileset from `LoadTileset()`, and a scale), and register `LDtkRenderingSystem`. It draws the tiles every frame with point sampling, placed by their level and offset, in entity layer order, after the camera if the view has one. Nothing is baked, so there is no texture to keep or rebuild. Register it before the systems that draw on top of the map.
+- **Level backgrounds.** A level has its `BackgroundColor` (the project's default when it sets none, transparent when there is none). An entity with a `PositionAddon` and an `LDtkLevelAddon` has its level's background drawn by `LDtkRenderingSystem` under every tile layer, placed by the level's world position.
+- **Visibility and transparency.** Layers hidden in LDtk (`Visible`) are loaded but not drawn by the system. Each tile is drawn with the layer's opacity times its own alpha.
+- **Baking.** `CreateTexture` still bakes a layer into a render target the size of the layer. The caller owns it and should dispose it; its contents can be lost if the graphics device is reset. `DrawTiles` draws a layer into a sprite batch the caller has begun.
 
 ## Sample
-`LDtkView` in `BlueJay.Shared` loads `SampleMap` through `ILDtkService`. Its listeners turn the queued events into entities drawn by the common `RenderingSystem`: each tile layer is baked with `CreateTexture` onto its own entity layer, and each map entity with a tile field is drawn as that tile, one frame of its tileset. Tilesets the map uses must be in `Content.mgcb`.
+`LDtkView` in `BlueJay.Shared` loads `SampleMap` through `ILDtkService`. Its listeners turn the queued events into entities: each level gets an `LDtkLevelAddon` for its background, each tile layer an `LDtkTileLayerAddon` on its own entity layer, and each map entity that LDtk shows as a tile is drawn by the common `RenderingSystem` as its `Tile`, one frame of its tileset. Tilesets the map uses must be in `Content.mgcb`.
 
 ## Fields
 An entity's `Fields` are read the first time they are asked for. LDtk saves each value as JSON in its own shape, and `FieldReader` turns it into a typed field:
@@ -28,4 +35,5 @@ An entity's `Fields` are read the first time they are asked for. LDtk saves each
 
 ## Not supported yet
 - Levels saved in their own files (`externalRelPath`) load with no layers.
-- Layers are only baked into a texture (`CreateTexture`); layer offsets are ignored and there is no system drawing them as entities.
+- The level background image (`bgRelPath`) is not exposed or drawn.
+- An entity's `Tile` is stretched to its size; its definition's tile render mode (cover, fit inside, repeat and so on) is not applied.

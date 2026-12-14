@@ -1,3 +1,6 @@
+using BlueJay.Core;
+using Microsoft.Xna.Framework;
+
 namespace BlueJay.LDtk.Data;
 
 /// <summary>
@@ -27,6 +30,15 @@ internal class LDtkLevel : ILDtkLevel
   public string Iid => Instance.Iid;
 
   /// <inheritdoc />
+  public Point WorldPosition => new Point((int)Instance.WorldX, (int)Instance.WorldY);
+
+  /// <inheritdoc />
+  public Point Size => new Point((int)Instance.PxWid, (int)Instance.PxHei);
+
+  /// <inheritdoc />
+  public Color BackgroundColor { get; }
+
+  /// <inheritdoc />
   public IEnumerable<ILDtkLayerInstance> Layers => _layers;
 
   /// <summary>
@@ -44,6 +56,9 @@ internal class LDtkLevel : ILDtkLevel
   {
     Instance = level ?? throw new ArgumentNullException(nameof(level), "Level cannot be null.");
     World = world;
+
+    // __bgColor is already the project's default when the level has none of its own
+    BackgroundColor = string.IsNullOrEmpty(level.BgColor) ? Color.Transparent : level.BgColor.FromRGBAHex();
 
     // Levels saved in their own files have no layers here
     _layers = (level.LayerInstances ?? []).Where(x => x != null).Select(x => new LDtkLayerInstance(project, this, x)).ToArray();

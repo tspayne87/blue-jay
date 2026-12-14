@@ -1,17 +1,16 @@
 using BlueJay.Common.Addons;
 using BlueJay.Component.System.Interfaces;
-using BlueJay.Core;
 using BlueJay.Events;
 using BlueJay.Events.Interfaces;
 using BlueJay.LDtk;
 using BlueJay.LDtk.Events;
-using Microsoft.Xna.Framework;
+using BlueJay.LDtk.Systems;
 
 namespace BlueJay.Shared.Games.LDtk.EventListeners
 {
   /// <summary>
-  /// Bakes each tile layer of a loaded LDtk level into a texture and adds an entity drawing it. Layers arrive bottom
-  /// layer first, so each one is put on its own entity layer above the ones before it
+  /// Adds an entity for each tile layer of a loaded LDtk level, drawn by <see cref="LDtkRenderingSystem"/>.
+  /// Layers arrive bottom layer first, so each one is put on its own entity layer above the ones before it
   /// </summary>
   internal class LDtkLayerEventListener : EventListener<LDtkLoadLayerEvent>
   {
@@ -33,13 +32,10 @@ namespace BlueJay.Shared.Games.LDtk.EventListeners
       if (layer.InstanceType != LayerType.Tiles && layer.InstanceType != LayerType.AutoLayer)
         return;
 
-      var texture = layer.CreateTexture();
-      var bounds = SampleMap.ToScreen(Point.Zero, new Point(texture.Width, texture.Height));
-
+      // The position is where the world's origin is drawn, the system places the layer from its level and offset
       var entity = _entities.Add(_entities.Create(), $"ldtk-{layer.Identifier}", _weight++);
-      entity.Add(new PositionAddon(bounds.Location.ToVector2()));
-      entity.Add(new SizeAddon(new Size(bounds.Width, bounds.Height)));
-      entity.Add(new TextureAddon(texture));
+      entity.Add(new PositionAddon(SampleMap.Offset.ToVector2()));
+      entity.Add(new LDtkTileLayerAddon(layer, layer.LoadTileset(), SampleMap.Scale));
     }
   }
 }

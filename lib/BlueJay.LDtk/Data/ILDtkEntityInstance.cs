@@ -30,6 +30,12 @@ public interface ILDtkEntityInstance
   Point Size { get; }
 
   /// <summary>
+  /// The tile LDtk shows for the entity in the editor (its definition's tile, or the one from its tile field), null when
+  /// it is shown as a shape. It is stretched to the entity's size here; the definition's tile render mode is not applied
+  /// </summary>
+  LDtkTile? Tile { get; }
+
+  /// <summary>
   /// The custom fields of the entity, in the order of its definition. A field without a value is a <see cref="NullField"/>
   /// </summary>
   IEnumerable<Field> Fields { get; }

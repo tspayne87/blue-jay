@@ -27,7 +27,7 @@ namespace BlueJay.Shared.Games.LDtk
     /// <summary>
     /// The screen rectangle of something in the map
     /// </summary>
-    /// <param name="position">The top left corner in map pixels</param>
+    /// <param name="position">The top left corner in world pixels</param>
     /// <param name="size">The size in map pixels</param>
     /// <returns>Will return where it is drawn on the screen</returns>
     public static Rectangle ToScreen(Point position, Point size)

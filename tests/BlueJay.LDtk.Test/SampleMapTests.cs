@@ -131,6 +131,40 @@ namespace BlueJay.LDtk.Test
     }
 
     [Fact]
+    public void ALevelHasItsBackgroundColor()
+    {
+      var level = _service.LoadFile("SampleMap")[0].Levels.Single();
+
+      // The project's default, the level sets none of its own
+      Assert.Equal(new Color(0x69, 0x6A, 0x79), level.BackgroundColor);
+    }
+
+    [Fact]
+    public void AnEntityHasTheTileLDtkShowsForIt()
+    {
+      var entity = EntityWithValues(_service.LoadFile("SampleMap"));
+
+      var tile = entity.Tile;
+
+      Assert.NotNull(tile);
+      Assert.Equal(new Rectangle(64, 96, 16, 16), tile.SourceRectangle);
+      Assert.Equal(["dungeon_tiles"], _textures);
+      Assert.Same(tile, entity.Tile);
+    }
+
+    [Fact]
+    public void AnEntityShownAsAShapeHasNoTile()
+    {
+      var root = new LDtkObject() { Iid = "root", Levels = [], Defs = new Definitions() { Enums = [], Tilesets = [] } };
+      var project = new LDtkProject(root, "SampleMap", Mock.Of<IContentManagerContainer>(), Mock.Of<IGraphicsDeviceContainer>(), Mock.Of<ISpriteBatchContainer>());
+      var level = new LDtkLevel(project, new LDtkWorld(project, new World() { Iid = "w", Levels = [] }), new Level() { Iid = "l", LayerInstances = [] });
+      var layer = new LDtkLayerInstance(project, level, new LayerInstance() { Iid = "e", Type = "Entities", EntityInstances = [] });
+
+      Assert.Null(new LDtkEntityInstance(project, layer, new EntityInstance() { Iid = "x" }).Tile);
+      Assert.Equal(Color.Transparent, level.BackgroundColor);
+    }
+
+    [Fact]
     public void AnEntityReferenceFindsTheEntityAndWhereItIs()
     {
       var worlds = _service.LoadFile("SampleMap");

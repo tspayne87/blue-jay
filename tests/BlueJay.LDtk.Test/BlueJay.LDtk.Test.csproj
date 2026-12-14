@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\lib\BlueJay.LDtk\BlueJay.LDtk.csproj" />
+    <ProjectReference Include="..\..\lib\BlueJay.Moq\BlueJay.Moq.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,13 +1,14 @@
-using System;
 using BlueJay.Core.Container;
+using BlueJay.Core.Containers;
+using Microsoft.Xna.Framework;
 
 namespace BlueJay.LDtk.Data;
 
+/// <summary>
+/// A layer of an LDtk level
+/// </summary>
 public interface ILDtkLayerInstance
 {
-  /// <summary>
-  /// Gets the enumeration type of the layer instance.
-  /// </summary>
   /// <summary>
   /// The identifier of the layer
   /// </summary>
@@ -18,7 +19,36 @@ public interface ILDtkLayerInstance
   /// </summary>
   string Iid { get; }
 
+  /// <summary>
+  /// The kind of layer
+  /// </summary>
   LayerType InstanceType { get; }
+
+  /// <summary>
+  /// The level the layer is in
+  /// </summary>
+  ILDtkLevel Level { get; }
+
+  /// <summary>
+  /// If the layer is shown. A layer hidden in LDtk is still loaded, <see cref="Systems.LDtkRenderingSystem"/>
+  /// does not draw it
+  /// </summary>
+  bool Visible { get; }
+
+  /// <summary>
+  /// How far the layer is moved inside its level, in pixels: the layer definition's offset and this layer's own
+  /// </summary>
+  Point Offset { get; }
+
+  /// <summary>
+  /// The size of a grid cell, in pixels
+  /// </summary>
+  int GridSize { get; }
+
+  /// <summary>
+  /// The width and height of the layer, in pixels
+  /// </summary>
+  Point Size { get; }
 
   /// <summary>
   /// The entities on the layer, empty for layers that are not entity layers
@@ -26,23 +56,32 @@ public interface ILDtkLayerInstance
   IEnumerable<ILDtkEntityInstance> Entities { get; }
 
   /// <summary>
-  /// Creates an IntGrid for the layer instance.
+  /// Gets the values of an IntGrid layer
   /// </summary>
-  /// <returns>Will return an int grid from the instance</returns>
   IntGrid CreateIntGrid();
 
   /// <summary>
-  /// Creates a texture for the auto layer instance.
+  /// Loads the texture of the layer's tileset through the content manager
   /// </summary>
-  /// <param name="serviceProvider">The service provider meant to load all the relevant objects meant to build out the texture</param>
-  /// <returns>Will return a newly created texture based on how LDtk was configured</returns>
-  /// <exception cref="InvalidOperationException">
-  /// Will throw various exceptions based on if the AutoLayerTiles, Instance type is not equal to AutoLayer and
-  /// if the reference path could not be generated
-  /// </exception>
-  /// <remarks>
-  /// This meathod will attempt auto-load the tilemap if null configured in LDtk, make sure that the files exist in the
-  /// content folder and are properly configured in both the LDtk project and the content pipeline.
-  /// </remarks>
+  /// <returns>Will return the tileset texture</returns>
+  ITexture2DContainer LoadTileset();
+
+  /// <summary>
+  /// Draws the tiles of a tile or auto layer, each with the layer's opacity and its own. The sprite batch must already
+  /// be begun; the layer's offset and its level's position are not added
+  /// </summary>
+  /// <param name="batch">The begun sprite batch</param>
+  /// <param name="tileset">The texture of the layer's tileset</param>
+  /// <param name="position">Where the layer's top left corner is drawn</param>
+  /// <param name="scale">How many drawn pixels each layer pixel takes</param>
+  void DrawTiles(ISpriteBatchContainer batch, ITexture2DContainer tileset, Vector2 position, float scale = 1f);
+
+  /// <summary>
+  /// Bakes the tiles of a tile or auto layer into a new texture the size of the layer. The caller owns the texture and
+  /// should dispose it; like any render target its contents can be lost if the graphics device is reset. To draw a
+  /// layer every frame instead, use <see cref="Systems.LDtkTileLayerAddon"/>
+  /// </summary>
+  /// <param name="tileMap">The tileset texture, loaded with <see cref="LoadTileset"/> when not given</param>
+  /// <returns>Will return the baked layer</returns>
   ITexture2DContainer CreateTexture(ITexture2DContainer? tileMap = null);
 }

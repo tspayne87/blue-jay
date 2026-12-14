@@ -4,13 +4,11 @@ using BlueJay.Core;
 using BlueJay.Events;
 using BlueJay.Events.Interfaces;
 using BlueJay.LDtk.Events;
-using BlueJay.LDtk.Fields;
-using System.Linq;
 
 namespace BlueJay.Shared.Games.LDtk.EventListeners
 {
   /// <summary>
-  /// Adds an entity for each entity of a loaded LDtk level that has a tile field, drawing that tile where the entity is
+  /// Adds an entity for each entity of a loaded LDtk level that LDtk shows as a tile, drawing that tile where the entity is
   /// </summary>
   internal class LDtkEntityEventListener : EventListener<LDtkLoadEntityEvent>
   {
@@ -29,7 +27,10 @@ namespace BlueJay.Shared.Games.LDtk.EventListeners
     public override void Process(IEvent<LDtkLoadEntityEvent> evt)
     {
       var ldtk = evt.Data.Entity;
-      var tile = ldtk.Fields.OfType<TileField>().FirstOrDefault();
+      if (!evt.Data.Layer.Visible)
+        return;
+
+      var tile = ldtk.Tile;
       if (tile == null)
         return;
 
@@ -38,7 +39,7 @@ namespace BlueJay.Shared.Games.LDtk.EventListeners
       var cols = tile.Texture.Width / source.Width;
       var rows = tile.Texture.Height / source.Height;
       var frame = source.Y / source.Height * cols + source.X / source.Width;
-      var bounds = SampleMap.ToScreen(ldtk.Position, ldtk.Size);
+      var bounds = SampleMap.ToScreen(evt.Data.Level.WorldPosition + evt.Data.Layer.Offset + ldtk.Position, ldtk.Size);
 
       var entity = _entities.Add(_entities.Create(), LayerName, 100);
       entity.Add(new PositionAddon(bounds.Location.ToVector2()));

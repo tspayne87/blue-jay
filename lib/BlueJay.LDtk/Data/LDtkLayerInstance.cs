@@ -40,6 +40,21 @@ internal class LDtkLayerInstance : ILDtkLayerInstance
   public LayerType InstanceType { get; }
 
   /// <inheritdoc />
+  ILDtkLevel ILDtkLayerInstance.Level => Level;
+
+  /// <inheritdoc />
+  public bool Visible => Instance.Visible;
+
+  /// <inheritdoc />
+  public Point Offset => new Point((int)Instance.PxTotalOffsetX, (int)Instance.PxTotalOffsetY);
+
+  /// <inheritdoc />
+  public int GridSize => (int)Instance.GridSize;
+
+  /// <inheritdoc />
+  public Point Size => new Point((int)(Instance.CWid * Instance.GridSize), (int)(Instance.CHei * Instance.GridSize));
+
+  /// <inheritdoc />
   public IEnumerable<ILDtkEntityInstance> Entities => _entities;
 
   /// <summary>
@@ -77,7 +92,50 @@ internal class LDtkLayerInstance : ILDtkLayerInstance
   }
 
   /// <inheritdoc />
+  public ITexture2DContainer LoadTileset()
+  {
+    if (string.IsNullOrEmpty(Instance.TilesetRelPath))
+      throw new InvalidOperationException("This layer instance has no tileset.");
+    return _project.Content.Load<ITexture2DContainer>(_project.AssetName(Instance.TilesetRelPath));
+  }
+
+  /// <inheritdoc />
+  public void DrawTiles(ISpriteBatchContainer batch, ITexture2DContainer tileset, Vector2 position, float scale = 1f)
+  {
+    var tiles = Tiles();
+    var size = (int)Instance.GridSize;
+    var opacity = (float)Instance.Opacity;
+
+    foreach (var tile in tiles)
+    {
+      var at = position + new Vector2(tile.Px[0], tile.Px[1]) * scale;
+      var source = new Rectangle((int)tile.Src[0], (int)tile.Src[1], size, size);
+      batch.Draw(tileset, at, source, Color.White * (opacity * (float)tile.A), 0, Vector2.Zero, scale, (SpriteEffects)tile.F, 0);
+    }
+  }
+
+  /// <inheritdoc />
   public ITexture2DContainer CreateTexture(ITexture2DContainer? tileMap = null)
+  {
+    Tiles();
+    tileMap ??= LoadTileset();
+
+    var graphics = _project.Graphics;
+    var spriteBatch = _project.SpriteBatch;
+    var renderTarget = graphics.CreateRenderTarget2D(Size.X, Size.Y);
+    graphics.SetRenderTarget(renderTarget);
+    spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+    DrawTiles(spriteBatch, tileMap, Vector2.Zero);
+    spriteBatch.End();
+    graphics.SetRenderTarget(null);
+
+    return renderTarget.AsTexture2DContainer();
+  }
+
+  /// <summary>
+  /// The tiles of a tile or auto layer
+  /// </summary>
+  private TileInstance[] Tiles()
   {
     if (InstanceType != LayerType.AutoLayer && InstanceType != LayerType.Tiles)
       throw new InvalidOperationException("This layer instance is not of type AutoLayer or Tiles.");
@@ -85,36 +143,6 @@ internal class LDtkLayerInstance : ILDtkLayerInstance
     var tiles = Instance.AutoLayerTiles;
     if (tiles == null || tiles.Length == 0)
       tiles = Instance.GridTiles;
-
-    if (tiles == null || tiles.Length == 0)
-      throw new InvalidOperationException("No tiles available for this layer instance.");
-
-    if (tileMap == null)
-    {
-      if (string.IsNullOrEmpty(Instance.TilesetRelPath))
-        throw new InvalidOperationException("TilesetRelPath is not set for this layer instance.");
-      tileMap = _project.Content.Load<ITexture2DContainer>(_project.AssetName(Instance.TilesetRelPath));
-    }
-
-    var width = Instance.CWid * Instance.GridSize;
-    var height = Instance.CHei * Instance.GridSize;
-
-    var graphics = _project.Graphics;
-    var spriteBatch = _project.SpriteBatch;
-    var renderTarget = graphics.CreateRenderTarget2D((int)width, (int)height);
-    graphics.SetRenderTarget(renderTarget);
-    spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-
-    foreach (var tile in tiles)
-    {
-      var position = new Vector2(tile.Px[0], tile.Px[1]);
-      var source = new Rectangle((int)tile.Src[0], (int)tile.Src[1], (int)Instance.GridSize, (int)Instance.GridSize);
-      var mirror = (SpriteEffects)tile.F;
-      spriteBatch.Draw(tileMap, position, source, Color.White * (float)Instance.Opacity, 0, Vector2.Zero, 1f, mirror, 0);
-    }
-    spriteBatch.End();
-    graphics.SetRenderTarget(null);
-
-    return renderTarget.AsTexture2DContainer();
+    return tiles ?? [];
   }
 }
