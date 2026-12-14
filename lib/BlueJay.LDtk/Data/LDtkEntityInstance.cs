@@ -1,4 +1,5 @@
 using BlueJay.LDtk.Fields;
+using Microsoft.Xna.Framework;
 
 namespace BlueJay.LDtk.Data;
 
@@ -32,6 +33,20 @@ internal class LDtkEntityInstance : ILDtkEntityInstance
 
   /// <inheritdoc />
   public string Iid => Instance.Iid;
+
+  /// <inheritdoc />
+  public Point Size => new Point((int)Instance.Width, (int)Instance.Height);
+
+  /// <inheritdoc />
+  public Point Position
+  {
+    get
+    {
+      var px = Instance.Px is { Length: >= 2 } p ? new Point((int)p[0], (int)p[1]) : Point.Zero;
+      var pivot = Instance.Pivot is { Length: >= 2 } v ? v : [0, 0];
+      return new Point(px.X - (int)Math.Round(pivot[0] * Instance.Width), px.Y - (int)Math.Round(pivot[1] * Instance.Height));
+    }
+  }
 
   /// <inheritdoc />
   public IEnumerable<Field> Fields

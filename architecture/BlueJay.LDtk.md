@@ -11,6 +11,12 @@ The LDTK schema comes from the ./ldtk.schema.json file when data needs to be upd
 - The worlds, levels, layers and entities are wrapped once when the project is loaded (`LDtkProject`), with lookups for tilesets, enums and entities by IID. Nothing is looked up from the service provider.
 - Paths in the project (tilesets) are relative to the project's asset folder. They become asset names without their extension, with `..` resolved: `../Tiles/dungeon.png` in `Maps/World` is `Tiles/dungeon`.
 
+## Entities
+An entity has its definition's `Identifier`, its `Iid`, its `Size` and its `Position`. LDtk saves the position of the entity's pivot; `Position` is moved back by the pivot to the entity's top left corner, so it can be drawn from directly.
+
+## Sample
+`LDtkView` in `BlueJay.Shared` loads `SampleMap` through `ILDtkService`. Its listeners turn the queued events into entities drawn by the common `RenderingSystem`: each tile layer is baked with `CreateTexture` onto its own entity layer, and each map entity with a tile field is drawn as that tile, one frame of its tileset. Tilesets the map uses must be in `Content.mgcb`.
+
 ## Fields
 An entity's `Fields` are read the first time they are asked for. LDtk saves each value as JSON in its own shape, and `FieldReader` turns it into a typed field:
 - `Int`, `Float`, `Bool`, `String`, `Color`, `FilePath`, `Point`: the matching field. Multi-line text is a `StringField` with new lines.

@@ -51,7 +51,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)Games\Layer\RectangleFactory.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Games\Layer\Systems\BottomRectangleDrawSystem.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Games\Layer\Systems\TopRectangleDrawSystem.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)Games\LDtk\Factories\BackgroundFactory.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Games\LDtk\EventListeners\LDtkEntityEventListener.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Games\LDtk\EventListeners\LDtkLayerEventListener.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Games\LDtk\SampleMap.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Views\BreakOutView.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Views\LDtkView.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Views\LayerView.cs" />

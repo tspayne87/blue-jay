@@ -109,6 +109,28 @@ namespace BlueJay.LDtk.Test
     }
 
     [Fact]
+    public void AnEntityHasItsTopLeftPositionAndSize()
+    {
+      var entity = EntityWithValues(_service.LoadFile("SampleMap"));
+
+      // Saved at [32, 96] with a top left pivot
+      Assert.Equal(new Point(32, 96), entity.Position);
+      Assert.Equal(new Point(16, 16), entity.Size);
+    }
+
+    [Fact]
+    public void AnEntityPositionIsMovedBackByItsPivot()
+    {
+      var root = new LDtkObject() { Iid = "root", Levels = [], Defs = new Definitions() { Enums = [], Tilesets = [] } };
+      var project = new LDtkProject(root, "SampleMap", Mock.Of<IContentManagerContainer>(), Mock.Of<IGraphicsDeviceContainer>(), Mock.Of<ISpriteBatchContainer>());
+      var level = new LDtkLevel(project, new LDtkWorld(project, new World() { Iid = "w", Levels = [] }), new Level() { Iid = "l", LayerInstances = [] });
+      var layer = new LDtkLayerInstance(project, level, new LayerInstance() { Iid = "e", Type = "Entities", EntityInstances = [] });
+      var entity = new LDtkEntityInstance(project, layer, new EntityInstance() { Iid = "x", Px = [40, 50], Pivot = [0.5, 1], Width = 16, Height = 32 });
+
+      Assert.Equal(new Point(32, 18), entity.Position);
+    }
+
+    [Fact]
     public void AnEntityReferenceFindsTheEntityAndWhereItIs()
     {
       var worlds = _service.LoadFile("SampleMap");

@@ -1,4 +1,5 @@
 using BlueJay.LDtk.Fields;
+using Microsoft.Xna.Framework;
 
 namespace BlueJay.LDtk.Data;
 
@@ -16,6 +17,17 @@ public interface ILDtkEntityInstance
   /// The unique instance id of the entity
   /// </summary>
   string Iid { get; }
+
+  /// <summary>
+  /// The top left corner of the entity in its level, in pixels. LDtk saves the position of the entity's pivot, this is
+  /// moved back by the pivot so it can be drawn from directly
+  /// </summary>
+  Point Position { get; }
+
+  /// <summary>
+  /// The width and height of the entity, in pixels
+  /// </summary>
+  Point Size { get; }
 
   /// <summary>
   /// The custom fields of the entity, in the order of its definition. A field without a value is a <see cref="NullField"/>

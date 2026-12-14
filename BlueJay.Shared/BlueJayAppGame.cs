@@ -1,4 +1,5 @@
-﻿using BlueJay.Shared.Games.Breakout;
+﻿using BlueJay.LDtk;
+using BlueJay.Shared.Games.Breakout;
 using BlueJay.Shared.Views;
 using BlueJay.Core;
 using BlueJay.UI;
@@ -28,6 +29,7 @@ namespace BlueJay.Shared
       // Add Framework Singletons
       serviceCollection.AddUI();
       serviceCollection.AddComponentUI();
+      serviceCollection.AddBlueJayLDtk();
 
       // Add Custom scoped items
       serviceCollection.AddScoped<BreakoutGameService>();
