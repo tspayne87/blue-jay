@@ -1,31 +1,55 @@
-using System;
-using Microsoft.Extensions.DependencyInjection;
-
 namespace BlueJay.LDtk.Data;
 
+/// <summary>
+/// A level of a loaded LDtk project
+/// </summary>
 internal class LDtkLevel : ILDtkLevel
 {
-  private readonly World _world;
-  private readonly Level _level;
-  private readonly IServiceProvider _service;
+  /// <summary>
+  /// The layers of this level, top layer first as LDtk saves them
+  /// </summary>
+  private readonly LDtkLayerInstance[] _layers;
 
-  public LDtkLevel(World world, Level level, IServiceProvider service)
-  {
-    _world = world ?? throw new ArgumentNullException(nameof(world), "World cannot be null.");
-    _level = level ?? throw new ArgumentNullException(nameof(level), "Level cannot be null.");
-    _service = service ?? throw new ArgumentNullException(nameof(service), "ServiceProvider cannot be null.");
-  }
+  /// <summary>
+  /// The level as read from the file
+  /// </summary>
+  public Level Instance { get; }
+
+  /// <summary>
+  /// The world the level is in
+  /// </summary>
+  public LDtkWorld World { get; }
 
   /// <inheritdoc />
-  public IEnumerable<ILDtkLayerInstance> Layers =>
-    _level.LayerInstances.Select(layer => ActivatorUtilities.CreateInstance<LDtkLayerInstance>(_service, _world, _level, layer));
+  public string Identifier => Instance.Identifier;
+
+  /// <inheritdoc />
+  public string Iid => Instance.Iid;
+
+  /// <inheritdoc />
+  public IEnumerable<ILDtkLayerInstance> Layers => _layers;
+
+  /// <summary>
+  /// The layers of this level, top layer first
+  /// </summary>
+  internal IReadOnlyList<LDtkLayerInstance> LayerList => _layers;
+
+  /// <summary>
+  /// Constructor to wrap a level and its layers
+  /// </summary>
+  /// <param name="project">The project the level belongs to</param>
+  /// <param name="world">The world the level is in</param>
+  /// <param name="level">The level as read from the file</param>
+  public LDtkLevel(LDtkProject project, LDtkWorld world, Level level)
+  {
+    Instance = level ?? throw new ArgumentNullException(nameof(level), "Level cannot be null.");
+    World = world;
+
+    // Levels saved in their own files have no layers here
+    _layers = (level.LayerInstances ?? []).Where(x => x != null).Select(x => new LDtkLayerInstance(project, this, x)).ToArray();
+  }
 
   /// <inheritdoc />
   public ILDtkLayerInstance? GetLayerByIdentifier(string identifier)
-  {
-    var layer = _level.LayerInstances.FirstOrDefault(x => x.Identifier == identifier);
-    if (layer == null)
-      return null;
-    return ActivatorUtilities.CreateInstance<LDtkLayerInstance>(_service, _world, _level, layer);
-  }
+    => _layers.FirstOrDefault(x => x.Identifier == identifier);
 }

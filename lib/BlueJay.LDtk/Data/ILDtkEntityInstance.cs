@@ -1,13 +1,24 @@
-using System;
 using BlueJay.LDtk.Fields;
 
 namespace BlueJay.LDtk.Data;
 
+/// <summary>
+/// An entity placed in an LDtk level
+/// </summary>
 public interface ILDtkEntityInstance
 {
   /// <summary>
-  /// Retrieves the field data from the entity instance and loads various field types based on how they are defined in the LDtk project.
+  /// The identifier of the entity's definition
   /// </summary>
-  /// <returns>Will return a list of fields found for the entity instance</returns>
+  string Identifier { get; }
+
+  /// <summary>
+  /// The unique instance id of the entity
+  /// </summary>
+  string Iid { get; }
+
+  /// <summary>
+  /// The custom fields of the entity, in the order of its definition. A field without a value is a <see cref="NullField"/>
+  /// </summary>
   IEnumerable<Field> Fields { get; }
 }

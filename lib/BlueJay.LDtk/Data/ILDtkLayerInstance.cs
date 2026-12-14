@@ -8,7 +8,22 @@ public interface ILDtkLayerInstance
   /// <summary>
   /// Gets the enumeration type of the layer instance.
   /// </summary>
+  /// <summary>
+  /// The identifier of the layer
+  /// </summary>
+  string Identifier { get; }
+
+  /// <summary>
+  /// The unique instance id of the layer
+  /// </summary>
+  string Iid { get; }
+
   LayerType InstanceType { get; }
+
+  /// <summary>
+  /// The entities on the layer, empty for layers that are not entity layers
+  /// </summary>
+  IEnumerable<ILDtkEntityInstance> Entities { get; }
 
   /// <summary>
   /// Creates an IntGrid for the layer instance.

@@ -1,28 +1,52 @@
-using System;
 using BlueJay.LDtk.Fields;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueJay.LDtk.Data;
 
+/// <summary>
+/// An entity of a loaded LDtk project
+/// </summary>
 internal class LDtkEntityInstance : ILDtkEntityInstance
 {
-  private readonly LDtkObject _object;
-  private readonly EntityInstance _instance;
-  private readonly IServiceProvider _service;
-
-  public LDtkEntityInstance(LDtkObject ldtkObject, EntityInstance instance, IServiceProvider service)
-  {
-    _object = ldtkObject ?? throw new ArgumentNullException(nameof(ldtkObject), "LDtkObject cannot be null.");
-    _instance = instance ?? throw new ArgumentNullException(nameof(instance), "EntityInstance cannot be null.");
-    _service = service ?? throw new ArgumentNullException(nameof(service), "ServiceProvider cannot be null.");
-  }
+  /// <summary>
+  /// The project the entity belongs to
+  /// </summary>
+  private readonly LDtkProject _project;
 
   /// <summary>
-  /// Retrieves the field data from the entity instance and loads various field types based on how they are defined in the LDtk project.
+  /// The fields, read the first time they are asked for, since entity references need every entity of the project
   /// </summary>
-  /// <param name="ldtk">The ldtk project that will be loaded</param>
-  /// <param name="service">The injected service provider</param>
-  /// <returns>Will return a list of fields found for the entity instance</returns>
-  public IEnumerable<Field> Fields =>
-    _instance.FieldInstances.Select(field => ActivatorUtilities.CreateInstance<ILDtkFieldInstance>(_service, _object, field).AsField());
+  private Field[]? _fields;
+
+  /// <summary>
+  /// The entity as read from the file
+  /// </summary>
+  public EntityInstance Instance { get; }
+
+  /// <summary>
+  /// The layer the entity is on
+  /// </summary>
+  public LDtkLayerInstance Layer { get; }
+
+  /// <inheritdoc />
+  public string Identifier => Instance.Identifier;
+
+  /// <inheritdoc />
+  public string Iid => Instance.Iid;
+
+  /// <inheritdoc />
+  public IEnumerable<Field> Fields
+    => _fields ??= (Instance.FieldInstances ?? []).Select(x => FieldReader.Read(_project, x)).ToArray();
+
+  /// <summary>
+  /// Constructor to wrap an entity
+  /// </summary>
+  /// <param name="project">The project the entity belongs to</param>
+  /// <param name="layer">The layer the entity is on</param>
+  /// <param name="instance">The entity as read from the file</param>
+  public LDtkEntityInstance(LDtkProject project, LDtkLayerInstance layer, EntityInstance instance)
+  {
+    _project = project;
+    Instance = instance ?? throw new ArgumentNullException(nameof(instance), "EntityInstance cannot be null.");
+    Layer = layer;
+  }
 }

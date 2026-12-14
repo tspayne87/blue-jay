@@ -11,6 +11,6 @@ public class LDtkContentTypeReader : ContentTypeReader<TOutput>
   {
     string json = input.ReadString();
     var result = JsonSerializer.Deserialize<TOutput>(json, Converter.Settings);
-    return result ?? default!;
+    return result ?? throw new ContentLoadException("The LDtk project could not be read.");
   }
 }

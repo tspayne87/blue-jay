@@ -10,7 +10,7 @@
 
 #-------------------------------- References --------------------------------#
 
-/reference:..\..\lib\BlueJay.LDtk.Pipeline\bin\Debug\netstandard2.0\BlueJay.LDtk.Pipeline.dll
+/reference:..\..\lib\BlueJay.LDtk.Pipeline\bin\Debug\net8.0\BlueJay.LDtk.Pipeline.dll
 
 #---------------------------------- Content ---------------------------------#
 
