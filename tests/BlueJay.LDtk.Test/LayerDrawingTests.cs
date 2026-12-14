@@ -79,13 +79,13 @@ namespace BlueJay.LDtk.Test
       var tileset = Mock.Of<ITexture2DContainer>();
       var entities = game.Provider.GetRequiredService<IEntityCollection>();
       var entity = entities.Add(entities.Create(), "map");
-      entity.Add(new PositionAddon(new Vector2(5, 6)));
+      entity.Add(new PositionAddon(new Vector2(-200, -60)));
       entity.Add(new LDtkTileLayerAddon(TileLayer(), tileset, 2f));
 
       game.NextTick();
 
-      // Origin (5, 6) + (level (100, 50) + offset (8, 4) + tile (16, 0)) * 2
-      game.SpriteBatch.Verify(x => x.Draw(tileset, new Vector2(253, 114), It.IsAny<Rectangle?>(), It.IsAny<Color>(), 0f, Vector2.Zero, 2f, It.IsAny<SpriteEffects>(), 0f), Times.Once);
+      // Origin (-200, -60) + (level (100, 50) + offset (8, 4) + tile (16, 0)) * 2, inside the mock's 100 x 100 screen
+      game.SpriteBatch.Verify(x => x.Draw(tileset, new Vector2(48, 48), It.IsAny<Rectangle?>(), It.IsAny<Color>(), 0f, Vector2.Zero, 2f, It.IsAny<SpriteEffects>(), 0f), Times.Once);
     }
 
     [Fact]

@@ -56,6 +56,13 @@ public interface ILDtkLayerInstance
   IEnumerable<ILDtkEntityInstance> Entities { get; }
 
   /// <summary>
+  /// The tiles of a tile or auto layer, empty for other layers. They are sorted by grid row then column, keeping LDtk's
+  /// order within a cell, so tiles that overlap are drawn in the order LDtk draws them. The tiles are read once when the
+  /// project is loaded; <c>Instance.GridTiles</c> and <c>Instance.AutoLayerTiles</c> are emptied then, to save memory
+  /// </summary>
+  IReadOnlyList<LDtkLayerTile> Tiles { get; }
+
+  /// <summary>
   /// Gets the values of an IntGrid layer
   /// </summary>
   IntGrid CreateIntGrid();
@@ -74,7 +81,10 @@ public interface ILDtkLayerInstance
   /// <param name="tileset">The texture of the layer's tileset</param>
   /// <param name="position">Where the layer's top left corner is drawn</param>
   /// <param name="scale">How many drawn pixels each layer pixel takes</param>
-  void DrawTiles(ISpriteBatchContainer batch, ITexture2DContainer tileset, Vector2 position, float scale = 1f);
+  /// <param name="view">The area that can be seen, in the same space as <paramref name="position"/>. Only tiles that
+  /// touch it are drawn, found by grid row and column so the cost follows the view's size and not the layer's. Null draws
+  /// every tile</param>
+  void DrawTiles(ISpriteBatchContainer batch, ITexture2DContainer tileset, Vector2 position, float scale = 1f, Rectangle? view = null);
 
   /// <summary>
   /// Bakes the tiles of a tile or auto layer into a new texture the size of the layer. The caller owns the texture and

@@ -21,6 +21,16 @@ internal class LDtkLayerInstance : ILDtkLayerInstance
   private readonly LDtkEntityInstance[] _entities;
 
   /// <summary>
+  /// The tiles of a tile or auto layer, sorted by grid row then column
+  /// </summary>
+  private readonly LDtkLayerTile[] _tiles;
+
+  /// <summary>
+  /// Where each grid row starts in <see cref="_tiles"/>, with one more entry for the end of the last row
+  /// </summary>
+  private readonly int[] _rowStarts;
+
+  /// <summary>
   /// The layer as read from the file
   /// </summary>
   public LayerInstance Instance { get; }
@@ -57,6 +67,9 @@ internal class LDtkLayerInstance : ILDtkLayerInstance
   /// <inheritdoc />
   public IEnumerable<ILDtkEntityInstance> Entities => _entities;
 
+  /// <inheritdoc />
+  public IReadOnlyList<LDtkLayerTile> Tiles => _tiles;
+
   /// <summary>
   /// The entities on this layer
   /// </summary>
@@ -78,6 +91,8 @@ internal class LDtkLayerInstance : ILDtkLayerInstance
     _entities = (instance.EntityInstances ?? []).Where(x => x != null).Select(x => new LDtkEntityInstance(project, this, x)).ToArray();
     foreach (var entity in _entities)
       project.Register(entity);
+
+    (_tiles, _rowStarts) = ReadTiles();
   }
 
   /// <inheritdoc />
@@ -100,24 +115,76 @@ internal class LDtkLayerInstance : ILDtkLayerInstance
   }
 
   /// <inheritdoc />
-  public void DrawTiles(ISpriteBatchContainer batch, ITexture2DContainer tileset, Vector2 position, float scale = 1f)
+  public void DrawTiles(ISpriteBatchContainer batch, ITexture2DContainer tileset, Vector2 position, float scale = 1f, Rectangle? view = null)
   {
-    var tiles = Tiles();
-    var size = (int)Instance.GridSize;
-    var opacity = (float)Instance.Opacity;
+    RequireTiles();
+    if (_tiles.Length == 0)
+      return;
 
-    foreach (var tile in tiles)
+    var size = GridSize;
+    var opacity = (float)Instance.Opacity;
+    if (view == null)
     {
-      var at = position + new Vector2(tile.Px[0], tile.Px[1]) * scale;
-      var source = new Rectangle((int)tile.Src[0], (int)tile.Src[1], size, size);
-      batch.Draw(tileset, at, source, Color.White * (opacity * (float)tile.A), 0, Vector2.Zero, scale, (SpriteEffects)tile.F, 0);
+      for (var i = 0; i < _tiles.Length; ++i)
+        DrawTile(batch, tileset, position, scale, size, opacity, in _tiles[i]);
+      return;
     }
+
+    // The view in layer pixels; a tile is drawn when its square touches it
+    var area = view.Value;
+    var left = (area.Left - position.X) / scale;
+    var top = (area.Top - position.Y) / scale;
+    var right = (area.Right - position.X) / scale;
+    var bottom = (area.Bottom - position.Y) / scale;
+    if (right <= left || bottom <= top)
+      return;
+
+    // Tiles sit in the cell of their top left corner and reach at most one grid size past it, so the cells one before the
+    // view are checked too
+    var rows = _rowStarts.Length - 1;
+    // Tiles past the grid's top and bottom edges are kept in its first and last rows, so the rows are clamped to the grid
+    var firstRow = Math.Clamp((int)MathF.Floor(top / size) - 1, 0, rows - 1);
+    var lastRow = Math.Clamp((int)MathF.Floor(bottom / size), 0, rows - 1);
+    var firstColumn = (int)MathF.Floor(left / size) - 1;
+    var lastColumn = (int)MathF.Floor(right / size);
+    var columns = (int)Instance.CWid;
+
+    for (var row = firstRow; row <= lastRow; ++row)
+    {
+      for (var i = _rowStarts[row]; i < _rowStarts[row + 1]; ++i)
+      {
+        ref readonly var tile = ref _tiles[i];
+        var column = FloorDiv(tile.Position.X, size);
+        if (column < firstColumn)
+          continue;
+        if (column > lastColumn)
+        {
+          // Sorted by column, except tiles past the grid's right edge, which share the last place
+          if (column < columns)
+            break;
+          continue;
+        }
+        if (tile.Position.X + size <= left || tile.Position.X >= right || tile.Position.Y + size <= top || tile.Position.Y >= bottom)
+          continue;
+        DrawTile(batch, tileset, position, scale, size, opacity, in tile);
+      }
+    }
+  }
+
+  /// <summary>
+  /// Draws one tile of the layer
+  /// </summary>
+  private static void DrawTile(ISpriteBatchContainer batch, ITexture2DContainer tileset, Vector2 position, float scale, int size, float opacity, in LDtkLayerTile tile)
+  {
+    var at = position + tile.Position.ToVector2() * scale;
+    var source = new Rectangle(tile.Source.X, tile.Source.Y, size, size);
+    batch.Draw(tileset, at, source, Color.White * (opacity * tile.Alpha), 0, Vector2.Zero, scale, tile.Flip, 0);
   }
 
   /// <inheritdoc />
   public ITexture2DContainer CreateTexture(ITexture2DContainer? tileMap = null)
   {
-    Tiles();
+    RequireTiles();
     tileMap ??= LoadTileset();
 
     var graphics = _project.Graphics;
@@ -133,16 +200,68 @@ internal class LDtkLayerInstance : ILDtkLayerInstance
   }
 
   /// <summary>
-  /// The tiles of a tile or auto layer
+  /// Throws when the layer is not a tile or auto layer
   /// </summary>
-  private TileInstance[] Tiles()
+  private void RequireTiles()
   {
     if (InstanceType != LayerType.AutoLayer && InstanceType != LayerType.Tiles)
       throw new InvalidOperationException("This layer instance is not of type AutoLayer or Tiles.");
-
-    var tiles = Instance.AutoLayerTiles;
-    if (tiles == null || tiles.Length == 0)
-      tiles = Instance.GridTiles;
-    return tiles ?? [];
   }
+
+  /// <summary>
+  /// Reads the tiles of a tile or auto layer into small structs sorted by grid row then column, keeping LDtk's order for
+  /// tiles in the same cell, and empties the tile lists of the instance so the file's tile objects can be collected
+  /// </summary>
+  /// <returns>Will return the tiles and where each row starts in them</returns>
+  private (LDtkLayerTile[] Tiles, int[] RowStarts) ReadTiles()
+  {
+    if (InstanceType != LayerType.AutoLayer && InstanceType != LayerType.Tiles)
+      return ([], [0]);
+
+    var source = Instance.AutoLayerTiles is { Length: > 0 } ? Instance.AutoLayerTiles : Instance.GridTiles ?? [];
+    var size = Math.Max(1, GridSize);
+    var rows = Math.Max(1, (int)Instance.CHei);
+    var columns = Math.Max(1, (int)Instance.CWid);
+
+    var tiles = new LDtkLayerTile[source.Length];
+    var keys = new long[source.Length];
+    var count = 0;
+    foreach (var tile in source)
+    {
+      if (tile?.Px == null || tile.Px.Length < 2 || tile.Src == null || tile.Src.Length < 2)
+        continue;
+
+      var item = new LDtkLayerTile(new Point((int)tile.Px[0], (int)tile.Px[1]), new Point((int)tile.Src[0], (int)tile.Src[1]),
+        (int)tile.T, (float)tile.A, (SpriteEffects)(tile.F & 3));
+      var row = Math.Clamp(FloorDiv(item.Position.Y, size), 0, rows - 1);
+      var column = Math.Clamp(FloorDiv(item.Position.X, size) + 1, 0, columns + 1);
+
+      // Row, then column, then the place in the file so the sort keeps LDtk's order within a cell
+      keys[count] = ((long)row * (columns + 2) + column) * source.Length + count;
+      tiles[count++] = item;
+    }
+    Array.Resize(ref tiles, count);
+    Array.Resize(ref keys, count);
+    Array.Sort(keys, tiles);
+
+    var rowStarts = new int[rows + 1];
+    var next = 0;
+    for (var row = 0; row < rows; ++row)
+    {
+      rowStarts[row] = next;
+      while (next < count && keys[next] / source.Length / (columns + 2) == row)
+        ++next;
+    }
+    rowStarts[rows] = count;
+
+    Instance.AutoLayerTiles = [];
+    Instance.GridTiles = [];
+    return (tiles, rowStarts);
+  }
+
+  /// <summary>
+  /// Divides and rounds down, also for negative values
+  /// </summary>
+  private static int FloorDiv(int value, int size)
+    => value >= 0 ? value / size : -((-value + size - 1) / size);
 }
