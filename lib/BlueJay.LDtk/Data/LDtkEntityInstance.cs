@@ -1,3 +1,4 @@
+using BlueJay.Core;
 using BlueJay.LDtk.Fields;
 using Microsoft.Xna.Framework;
 
@@ -76,7 +77,29 @@ internal class LDtkEntityInstance : ILDtkEntityInstance
 
   /// <inheritdoc />
   public IEnumerable<Field> Fields
-    => _fields ??= (Instance.FieldInstances ?? []).Select(x => FieldReader.Read(_project, x)).ToArray();
+    => _fields ??= (Instance.FieldInstances ?? []).Where(x => x != null).Select(x => FieldReader.Read(_project, x)).ToArray();
+
+  /// <inheritdoc />
+  public Field? GetField(string identifier)
+    => Fields.FirstOrDefault(x => x.Identifier == identifier);
+
+  /// <inheritdoc />
+  public IReadOnlyList<string> Tags => Instance.Tags ?? [];
+
+  /// <inheritdoc />
+  public bool HasTag(string tag)
+    => Tags.Contains(tag);
+
+  /// <inheritdoc />
+  public Point GridPosition
+    => Instance.Grid is { Length: >= 2 } grid ? new Point((int)grid[0], (int)grid[1]) : Point.Zero;
+
+  /// <inheritdoc />
+  public Color Color
+    => string.IsNullOrEmpty(Instance.SmartColor) ? Color.White : Instance.SmartColor.FromRGBAHex();
+
+  /// <inheritdoc />
+  ILDtkLayerInstance ILDtkEntityInstance.Layer => Layer;
 
   /// <summary>
   /// Constructor to wrap an entity

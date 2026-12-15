@@ -63,7 +63,12 @@ public interface ILDtkLayerInstance
   IReadOnlyList<LDtkLayerTile> Tiles { get; }
 
   /// <summary>
-  /// Gets the values of an IntGrid layer
+  /// The tileset of a tile or auto layer, with its tile tags and data; null for a layer without one
+  /// </summary>
+  ILDtkTileset? Tileset { get; }
+
+  /// <summary>
+  /// Gets the values of an IntGrid layer, with the names and colors the layer gives them
   /// </summary>
   IntGrid CreateIntGrid();
 

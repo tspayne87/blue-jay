@@ -1,3 +1,4 @@
+using BlueJay.Core;
 using BlueJay.Core.Container;
 using BlueJay.Core.Containers;
 using Microsoft.Xna.Framework;
@@ -96,6 +97,9 @@ internal class LDtkLayerInstance : ILDtkLayerInstance
   }
 
   /// <inheritdoc />
+  public ILDtkTileset? Tileset => _project.FindTileset(Instance.TilesetDefUid);
+
+  /// <inheritdoc />
   public IntGrid CreateIntGrid()
   {
     // The values are in IntGridCsv, the older IntGrid list is no longer saved by LDtk
@@ -103,7 +107,11 @@ internal class LDtkLayerInstance : ILDtkLayerInstance
       throw new InvalidOperationException("This layer instance is not of type IntGrid.");
     if (Instance.IntGridCsv == null || Instance.IntGridCsv.Length != Instance.CWid * Instance.CHei)
       throw new InvalidOperationException("IntGrid values are not available for this layer instance.");
-    return new IntGrid(Instance.IntGridCsv, Instance.CWid, Instance.CHei, Instance.GridSize);
+    var definition = _project.FindLayer(Instance.LayerDefUid);
+    var groups = (definition?.IntGridValuesGroups ?? []).Where(x => x != null).ToDictionary(x => x.Uid, x => x.Identifier);
+    var values = (definition?.IntGridValues ?? []).Where(x => x != null).Select(x => new LDtkIntGridValue((int)x.Value, x.Identifier,
+      string.IsNullOrEmpty(x.Color) ? Color.White : x.Color.FromRGBAHex(), groups.TryGetValue(x.GroupUid, out var group) ? group : null));
+    return new IntGrid(Instance.IntGridCsv, (int)Instance.CWid, (int)Instance.CHei, (int)Instance.GridSize, values);
   }
 
   /// <inheritdoc />

@@ -26,4 +26,16 @@ public interface ILDtkWorld
   /// <param name="identifier">The identifier of the level</param>
   /// <returns>Will return the level, or null when there is none</returns>
   ILDtkLevel? GetLevelByIdentifier(string identifier);
+
+  /// <summary>
+  /// How the levels are laid out; null when the file does not say
+  /// </summary>
+  WorldLayout? Layout { get; }
+
+  /// <summary>
+  /// Finds a level by its unique id, such as a <see cref="LDtkNeighbour.LevelIid"/>
+  /// </summary>
+  /// <param name="iid">The level's unique id</param>
+  /// <returns>Will return the level, or null when the world has none with that id</returns>
+  ILDtkLevel? GetLevelByIid(string iid);
 }

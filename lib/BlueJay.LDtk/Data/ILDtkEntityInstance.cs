@@ -39,4 +39,37 @@ public interface ILDtkEntityInstance
   /// The custom fields of the entity, in the order of its definition. A field without a value is a <see cref="NullField"/>
   /// </summary>
   IEnumerable<Field> Fields { get; }
+
+  /// <summary>
+  /// Finds one of the entity's fields by name
+  /// </summary>
+  /// <param name="identifier">The name of the field</param>
+  /// <returns>Will return the field, or null when the entity has none with that name</returns>
+  Field? GetField(string identifier);
+
+  /// <summary>
+  /// The tags of the entity's definition, such as Enemy or Pickup
+  /// </summary>
+  IReadOnlyList<string> Tags { get; }
+
+  /// <summary>
+  /// If the entity's definition has a tag
+  /// </summary>
+  /// <param name="tag">The tag</param>
+  bool HasTag(string tag);
+
+  /// <summary>
+  /// The grid cell the entity's pivot is in
+  /// </summary>
+  Point GridPosition { get; }
+
+  /// <summary>
+  /// The color LDtk shows the entity in
+  /// </summary>
+  Color Color { get; }
+
+  /// <summary>
+  /// The layer the entity is on
+  /// </summary>
+  ILDtkLayerInstance Layer { get; }
 }

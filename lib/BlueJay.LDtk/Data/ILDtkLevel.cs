@@ -44,4 +44,31 @@ public interface ILDtkLevel
   /// <param name="identifier">The identifier of the layer</param>
   /// <returns>Will return the layer, or null when there is none</returns>
   ILDtkLayerInstance? GetLayerByIdentifier(string identifier);
+
+  /// <summary>
+  /// The world the level is in
+  /// </summary>
+  ILDtkWorld World { get; }
+
+  /// <summary>
+  /// The depth of the level, for levels stacked on top of each other in the world
+  /// </summary>
+  int Depth { get; }
+
+  /// <summary>
+  /// The levels next to this one
+  /// </summary>
+  IReadOnlyList<LDtkNeighbour> Neighbours { get; }
+
+  /// <summary>
+  /// The level's own fields, read the first time they are asked for
+  /// </summary>
+  IReadOnlyList<Fields.Field> Fields { get; }
+
+  /// <summary>
+  /// Finds one of the level's fields by name
+  /// </summary>
+  /// <param name="identifier">The name of the field</param>
+  /// <returns>Will return the field, or null when the level has none with that name</returns>
+  Fields.Field? GetField(string identifier);
 }

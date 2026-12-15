@@ -47,6 +47,16 @@ internal sealed class LDtkProject
   private readonly Dictionary<long, TilesetDefinition> _tilesets;
 
   /// <summary>
+  /// Tileset wrappers by UID, made when first asked for
+  /// </summary>
+  private readonly Dictionary<long, LDtkTileset> _tilesetWrappers = new Dictionary<long, LDtkTileset>();
+
+  /// <summary>
+  /// Layer definitions by UID
+  /// </summary>
+  private readonly Dictionary<long, LayerDefinition> _layers;
+
+  /// <summary>
   /// Enum definitions by identifier
   /// </summary>
   private readonly Dictionary<string, EnumDefinition> _enums;
@@ -73,11 +83,22 @@ internal sealed class LDtkProject
     _folder = Path.GetDirectoryName(assetName.Replace('\\', '/'))?.Replace('\\', '/') ?? string.Empty;
 
     _tilesets = (root.Defs?.Tilesets ?? []).ToDictionary(x => x.Uid);
-    _enums = (root.Defs?.Enums ?? []).ToDictionary(x => x.Identifier);
+    _layers = (root.Defs?.Layers ?? []).ToDictionary(x => x.Uid);
+    _enums = new Dictionary<string, EnumDefinition>();
+    foreach (var definition in (root.Defs?.Enums ?? []).Concat(root.Defs?.ExternalEnums ?? []))
+      _enums.TryAdd(definition.Identifier, definition);
 
     var worlds = root.Worlds is { Length: > 0 }
       ? root.Worlds
-      : [new World() { Iid = root.Iid, Identifier = "World", Levels = root.Levels ?? [] }];
+      : [new World()
+        {
+          Iid = root.Iid,
+          Identifier = "World",
+          Levels = root.Levels ?? [],
+          WorldLayout = root.WorldLayout,
+          WorldGridWidth = root.WorldGridWidth ?? 0,
+          WorldGridHeight = root.WorldGridHeight ?? 0,
+        }];
     Worlds = worlds.Where(x => x != null).Select(x => new LDtkWorld(this, x)).ToArray();
   }
 
@@ -102,6 +123,24 @@ internal sealed class LDtkProject
       : throw new InvalidOperationException($"Tileset with UID {uid} not found in LDtk definitions.");
 
   /// <summary>
+  /// Finds a tileset by its UID, wrapped with its tile tags and data
+  /// </summary>
+  public LDtkTileset? FindTileset(long? uid)
+  {
+    if (uid == null || !_tilesets.TryGetValue(uid.Value, out var definition))
+      return null;
+    if (!_tilesetWrappers.TryGetValue(uid.Value, out var tileset))
+      _tilesetWrappers[uid.Value] = tileset = new LDtkTileset(this, definition);
+    return tileset;
+  }
+
+  /// <summary>
+  /// Finds a layer definition by its UID
+  /// </summary>
+  public LayerDefinition? FindLayer(long uid)
+    => _layers.TryGetValue(uid, out var layer) ? layer : null;
+
+  /// <summary>
   /// Finds an enum definition by its identifier
   /// </summary>
   public EnumDefinition GetEnum(string identifier)
@@ -113,7 +152,8 @@ internal sealed class LDtkProject
   /// Loads the texture of a tileset
   /// </summary>
   public ITexture2DContainer LoadTileset(TilesetDefinition tileset)
-    => Content.Load<ITexture2DContainer>(AssetName(tileset.RelPath));
+    => Content.Load<ITexture2DContainer>(AssetName(tileset.RelPath
+      ?? throw new InvalidOperationException($"Tileset '{tileset.Identifier}' is one of LDtk's own atlases and has no image.")));
 
   /// <summary>
   /// Turns a path relative to the project file into a content asset name: relative to the content folder, without its

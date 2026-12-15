@@ -19,7 +19,7 @@ internal static class FieldReader
   /// <returns>Will return the typed field, a <see cref="NullField"/> when it has no value</returns>
   public static Field Read(LDtkProject project, FieldInstance field)
   {
-    var value = AsJson(field.Value);
+    var value = field.Value;
     var type = field.Type ?? string.Empty;
 
     // Arrays are saved as Array<Type>, each item read as its own field with the array's identifier
@@ -124,15 +124,4 @@ internal static class FieldReader
   /// </summary>
   private static T Deserialize<T>(JsonElement value)
     => value.Deserialize<T>(Converter.Settings) ?? throw new InvalidOperationException($"Could not read a {typeof(T).Name} field value.");
-
-  /// <summary>
-  /// The value as JSON. It already is when the project was read from JSON; values set in code are turned into JSON
-  /// </summary>
-  private static JsonElement AsJson(object? value)
-    => value switch
-    {
-      JsonElement element => element,
-      null => default,
-      _ => JsonSerializer.SerializeToElement(value, value.GetType(), Converter.Settings),
-    };
 }

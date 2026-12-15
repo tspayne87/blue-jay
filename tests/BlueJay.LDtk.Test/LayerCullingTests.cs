@@ -42,7 +42,7 @@ namespace BlueJay.LDtk.Test
       });
     }
 
-    private static TileInstance Tile(int x, int y, int id = 0) => new TileInstance() { Px = [x, y], Src = [id * 16, 0], T = id, A = 1, D = [id] };
+    private static TileInstance Tile(int x, int y, int id = 0) => new TileInstance() { Px = [x, y], Src = [id * 16, 0], T = id, A = 1 };
 
     /// <summary>
     /// A full grid, one tile in each cell

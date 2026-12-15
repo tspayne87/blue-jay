@@ -43,4 +43,11 @@ internal class LDtkWorld : ILDtkWorld
   /// <inheritdoc />
   public ILDtkLevel? GetLevelByIdentifier(string identifier)
     => _levels.FirstOrDefault(x => x.Identifier == identifier);
+
+  /// <inheritdoc />
+  public WorldLayout? Layout => Instance.WorldLayout;
+
+  /// <inheritdoc />
+  public ILDtkLevel? GetLevelByIid(string iid)
+    => _levels.FirstOrDefault(x => x.Iid == iid);
 }
