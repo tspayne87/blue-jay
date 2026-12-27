@@ -1,7 +1,7 @@
 namespace BlueJay.Networking.Connectors;
 
 /// <summary>
-/// The connections of one session: every client for a host, only the host for a client. Called from the game thread only
+/// The connections of one session: every client for a host, only the host for a client. A client can become the host. Called from the game thread only
 /// </summary>
 /// <remarks>
 /// Disposing it closes every connection right away, telling the other sides when possible, and stops all work.
@@ -43,4 +43,29 @@ public interface INetworkLink : IDisposable
   /// <param name="connection">The connection</param>
   /// <returns>Will return null when it is not known</returns>
   int? GetPing(int connection);
+
+  /// <summary>
+  /// Host only: where the player behind a connection could be reached by the others if it was the host
+  /// </summary>
+  /// <param name="connection">The connection</param>
+  /// <returns>Will return the address for <see cref="MoveTo"/>, or null when that player cannot be a host</returns>
+  string? GetAddress(int connection);
+
+  /// <summary>
+  /// Client only: connects to another host, after the connection to the last one is gone. Keeps trying, because that host may not know
+  /// yet that it is one. Answers with <see cref="INetworkLinkEvents.Connected"/>, and never gives up by itself. Called again when that
+  /// connection is lost too early
+  /// </summary>
+  /// <param name="address">An address from <see cref="GetAddress"/>, as the old host saw it</param>
+  void MoveTo(string address);
+
+  /// <summary>
+  /// Client only: becomes the host, after the connection to the last one is gone. Until this is called others must not be able to
+  /// connect. Answers with <see cref="INetworkLinkEvents.Started"/> or <see cref="INetworkLinkEvents.Failed"/>
+  /// </summary>
+  /// <remarks>
+  /// Players who were in the session have to be able to connect even after <see cref="SetJoinable"/> with false
+  /// </remarks>
+  /// <param name="options">How the last host did it, except for <see cref="HostOptions.Connector"/></param>
+  void TakeOver(HostOptions options);
 }

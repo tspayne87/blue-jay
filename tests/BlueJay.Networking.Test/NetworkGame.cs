@@ -45,22 +45,31 @@ internal sealed class NetworkWorld : IDisposable
   /// <summary>
   /// Adds a game that hosts "room"
   /// </summary>
-  public NetworkGame Host(int maxPlayers = 8, int maxWaiting = 100_000)
+  public NetworkGame Host(int maxPlayers = 8, int maxWaiting = 100_000, bool keep = true)
   {
     var game = Add("Host", maxWaiting: maxWaiting);
-    Assert.True(game.Peer.Host(new HostOptions { Name = "room", MaxPlayers = maxPlayers }));
+    Assert.True(game.Peer.Host(new HostOptions { Name = "room", MaxPlayers = maxPlayers, KeepWhenHostLeaves = keep }));
     Frames();
     game.View.Events.Clear();
     return game;
   }
 
   /// <summary>
-  /// Adds a game that joined "room"
+  /// Crashes a game
   /// </summary>
-  public NetworkGame Join(string name)
+  public void Vanish(NetworkGame game)
   {
-    var game = Add(name);
-    Assert.True(game.Peer.Join(Room));
+    Games.Remove(game);
+    game.Connector.Last!.CutOff();
+  }
+
+  /// <summary>
+  /// Adds a game that joined "room", or another session
+  /// </summary>
+  public NetworkGame Join(string name, NetworkAddress? address = null, int maxWaiting = 100_000)
+  {
+    var game = Add(name, maxWaiting: maxWaiting);
+    Assert.True(game.Peer.Join(address ?? Room));
     Frames();
     Assert.Equal(NetworkState.Joined, game.Peer.State);
     foreach (var other in Games)
@@ -180,6 +189,7 @@ public abstract class RecordingView : View
     Record<PlayerJoinedEvent>(provider);
     Record<PlayerLeftEvent>(provider);
     Record<PlayerChangedEvent>(provider);
+    Record<HostChangedEvent>(provider);
     Record<NetworkMessage<Number>>(provider);
     Record<NetworkMessage<Decision>>(provider);
     Record<NetworkMessage<Position>>(provider);

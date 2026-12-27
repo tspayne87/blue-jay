@@ -48,7 +48,6 @@ public class BrokenPacketTests
     new byte[] { (byte)PacketKind.ToHost, 1 },
     new byte[] { (byte)PacketKind.ToEveryone, 1 },
     new byte[] { (byte)PacketKind.ToPlayer, 1, 0, 1 },
-    new byte[] { (byte)PacketKind.ToPlayer, 0, 0, 1, 0, 1, 0, 0, 0 }, // To the host
     new byte[] { (byte)PacketKind.ToPlayer, 2, 0, 1, 0, 1, 0, 0, 0 }, // To itself
     new byte[] { (byte)PacketKind.Ready },
     new byte[] { (byte)PacketKind.Ready, 2 },

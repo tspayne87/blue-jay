@@ -28,5 +28,10 @@ public enum NetworkState
   /// <summary>
   /// In a session someone else hosts
   /// </summary>
-  Joined
+  Joined,
+
+  /// <summary>
+  /// The host is gone and another player is taking over. Messages can still be dispatched, and are sent once that is done
+  /// </summary>
+  ChangingHost
 }

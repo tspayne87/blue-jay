@@ -20,7 +20,8 @@ internal enum PacketKind : byte
   Goodbye = 2,
 
   /// <summary>
-  /// Host to client, the client is in: its id, the host's id, how many players there are, then the id, ready state and name of each
+  /// Host to client, the client is in: its id, the host's id, the next id to give out, the client's token, the most players, if others can
+  /// join, the name of the session, how many players there are, then the id, ready state and name of each
   /// </summary>
   Welcome = 3,
 
@@ -55,7 +56,7 @@ internal enum PacketKind : byte
   ToEveryone = 9,
 
   /// <summary>
-  /// Client to host: a message to pass on, after the id of who it is for
+  /// Client to host: a message for one player, after their id
   /// </summary>
   ToPlayer = 10,
 
@@ -63,6 +64,41 @@ internal enum PacketKind : byte
   /// Host to client: a message, after the id of who sent it
   /// </summary>
   Message = 11,
+
+  /// <summary>
+  /// Host to client: if others can join
+  /// </summary>
+  Joinable = 12,
+
+  /// <summary>
+  /// Host to client: id of the player who takes over when the host is gone, and where to reach them
+  /// </summary>
+  NextHost = 13,
+
+  /// <summary>
+  /// Host to the next host: id of another player, and their token
+  /// </summary>
+  Token = 14,
+
+  /// <summary>
+  /// Host to client: the host is about to leave, so send nothing more and answer with <see cref="Settled"/>
+  /// </summary>
+  HostLeaving = 15,
+
+  /// <summary>
+  /// Client to host: nothing more comes
+  /// </summary>
+  Settled = 16,
+
+  /// <summary>
+  /// Host to the next host: a message for the host that it did not handle anymore, after the id of who sent it
+  /// </summary>
+  Request = 17,
+
+  /// <summary>
+  /// Client to the next host, first of all: its id, its token and if it is ready. Answered with <see cref="Welcome"/>
+  /// </summary>
+  Rejoin = 18,
 
   /// <summary>
   /// Added to the kinds that carry a message when it was sent unreliably

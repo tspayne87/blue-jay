@@ -22,9 +22,9 @@ public sealed class NetworkPlayer
   public bool IsReady { get; internal set; }
 
   /// <summary>
-  /// If this player hosts the session. Check it when it is needed instead of remembering it, or looking at the id
+  /// If this player hosts the session. It can change, so check it when it is needed instead of remembering it
   /// </summary>
-  public bool IsHost { get; }
+  public bool IsHost { get; internal set; }
 
   /// <summary>
   /// If this is the player on this computer
@@ -34,7 +34,7 @@ public sealed class NetworkPlayer
   /// <summary>
   /// The connection that reaches the player, on the host only. 0 when there is none
   /// </summary>
-  internal int Connection { get; init; }
+  internal int Connection { get; set; }
 
   /// <summary>
   /// Creates a player

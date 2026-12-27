@@ -21,7 +21,7 @@ public enum SessionReason : byte
   Kicked = 2,
 
   /// <summary>
-  /// The host left, which ends the session for everyone
+  /// The host left, and nobody took over or they could not be reached
   /// </summary>
   HostLeft = 3,
 

@@ -16,6 +16,15 @@ public sealed class HostOptions
   public int MaxPlayers { get; init; } = 4;
 
   /// <summary>
+  /// If another player becomes the host when this one leaves or loses the connection, true by default. Turn it off when only the host
+  /// knows something the game needs, such as a hidden deck. The session then ends with the host
+  /// </summary>
+  /// <remarks>
+  /// The other players get to know where the next host can be reached, which can be an IP address
+  /// </remarks>
+  public bool KeepWhenHostLeaves { get; init; } = true;
+
+  /// <summary>
   /// The connector to use, by <see cref="Connectors.INetworkConnector.Name"/>. When null the first available one is used, in the
   /// order they were registered
   /// </summary>

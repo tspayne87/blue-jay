@@ -1,12 +1,11 @@
 using BlueJay.Networking.Events;
-using BlueJay.Networking.Internal;
 
-namespace BlueJay.Networking;
+namespace BlueJay.Networking.Internal;
 
 /// <content>
 /// What only a client does: everything goes to the host, and comes from the host
 /// </content>
-public sealed partial class NetworkPeer
+internal sealed partial class NetworkSession
 {
   /// <summary>
   /// The connection to the host, 0 before it is there
@@ -17,6 +16,11 @@ public sealed partial class NetworkPeer
   /// Until when joining may take
   /// </summary>
   private long _joinDeadline;
+
+  /// <summary>
+  /// Until when the host has to be able to take packets again, when it is in <see cref="_stuck"/>
+  /// </summary>
+  private long _stuckDeadline;
 
   /// <summary>
   /// The host can be reached. The client speaks first
@@ -31,10 +35,16 @@ public sealed partial class NetworkPeer
 
     _hostConnection = connection;
     _inbox!.Trust(connection);
+    if (State == NetworkState.ChangingHost)
+    {
+      Send(connection, Rejoin(), Delivery.Reliable);
+      return;
+    }
+
     _joinDeadline = After(WelcomeTimeout);
     var hello = _writer.Start(PacketKind.Hello).Bytes(Marker).Byte(ProtocolVersion)
-      .Text(_options.GameId).Text(_options.GameVersion).Text(PlayerName);
-    SendToHost(hello.Packet, Delivery.Reliable);
+      .Text(_options.GameId).Text(_options.GameVersion).Text(_playerName);
+    Send(connection, hello.Packet, Delivery.Reliable);
   }
 
   /// <summary>
@@ -42,7 +52,15 @@ public sealed partial class NetworkPeer
   /// </summary>
   private void OnHostDisconnected(int connection, SessionReason reason)
   {
-    if (connection == _hostConnection)
+    if (connection != _hostConnection)
+      return;
+
+    if (_isMoving)
+      Move(); // Not the end yet, the next host may not be ready
+    else if (State != NetworkState.Joining && _nextHost != null
+      && reason is SessionReason.TimedOut or SessionReason.Left or SessionReason.HostLeft)
+      ChangeHost(reason == SessionReason.TimedOut ? reason : SessionReason.HostLeft);
+    else
       End(reason == SessionReason.Left ? SessionReason.HostLeft : reason);
   }
 
@@ -58,12 +76,19 @@ public sealed partial class NetworkPeer
     var reader = new PacketReader(packet.AsSpan(1));
     if (kind == PacketKind.Goodbye)
     {
-      End(reader.Reason());
+      var goodbye = reader.Reason();
+      if (goodbye == SessionReason.HostLeft && _nextHost != null && !_isMoving)
+      {
+        Close(_hostConnection, SessionReason.Left);
+        ChangeHost(goodbye);
+      }
+      else
+        End(_isMoving ? SessionReason.HostLeft : goodbye); // The next host does not know us
       return true;
     }
 
     // An unreliable message can overtake the welcome
-    if (State == NetworkState.Joining)
+    if (State == NetworkState.Joining || _isMoving)
       return delivery == Delivery.Unreliable || (kind == PacketKind.Welcome && OnWelcome(ref reader));
 
     switch (kind)
@@ -73,6 +98,7 @@ public sealed partial class NetworkPeer
         if (!reader.IsComplete || FindPlayer(joined.Id) != null || _players.Length >= NetworkLimits.MaxPlayers)
           return false;
         _players = [.. _players, joined];
+        _nextId = IdAfter(joined.Id);
         Raise(new PlayerJoinedEvent(joined));
         return true;
 
@@ -82,6 +108,9 @@ public sealed partial class NetworkPeer
         if (!reader.IsComplete || left == null || left.IsHost || left.IsLocal)
           return false;
         _players = _players.Where(x => x != left).ToArray();
+        _tokens.Remove(left.Id);
+        if (_nextHost == left)
+          _nextHost = null; // The host says who it is now
         Raise(new PlayerLeftEvent(left, reason));
         return true;
 
@@ -92,6 +121,34 @@ public sealed partial class NetworkPeer
           return false;
         changed.IsReady = ready == 1;
         Raise(new PlayerChangedEvent(changed));
+        return true;
+
+      case PacketKind.Joinable:
+        IsJoinable = reader.Byte() == 1;
+        return reader.IsComplete;
+
+      case PacketKind.NextHost:
+        _nextHost = FindPlayer(reader.Number());
+        _nextAddress = reader.Text();
+        return reader.IsComplete && _nextHost is { IsHost: false };
+
+      case PacketKind.Token:
+        var owner = reader.Number();
+        _tokens[owner] = reader.Bytes(TokenSize).ToArray();
+        return reader.IsComplete && FindPlayer(owner) != null;
+
+      case PacketKind.HostLeaving:
+        if (!reader.IsComplete || _nextHost == null || State != NetworkState.Joined)
+          return false;
+        State = NetworkState.ChangingHost;
+        _link!.Send(_hostConnection, _writer.Start(PacketKind.Settled).Packet, Delivery.Reliable);
+        return true;
+
+      case PacketKind.Request:
+        var asked = (Sender: reader.Number(), Id: (ushort)reader.Number());
+        if (reader.IsBroken || !IsAllowed(reader.Rest.Length, delivery) || _nextHost != LocalPlayer || State != NetworkState.ChangingHost)
+          return false;
+        _requests.Add((asked.Sender, asked.Id, packet.AsMemory(packet.Length - reader.Rest.Length)));
         return true;
 
       case PacketKind.Message:
@@ -111,12 +168,17 @@ public sealed partial class NetworkPeer
   }
 
   /// <summary>
-  /// The host let us in
+  /// The host let us in, or a new host let us back in
   /// </summary>
   private bool OnWelcome(ref PacketReader reader)
   {
     var localId = reader.Number();
     var hostId = reader.Number();
+    var nextId = reader.Number();
+    var token = reader.Bytes(TokenSize).ToArray();
+    var maxPlayers = reader.Number();
+    var joinable = reader.Byte() == 1;
+    var name = reader.Text();
     var count = reader.Number();
     if (reader.IsBroken || count > NetworkLimits.MaxPlayers)
       return false;
@@ -131,35 +193,43 @@ public sealed partial class NetworkPeer
     if (!reader.IsComplete || localId == hostId || players.DistinctBy(x => x.Id).Count() != count
       || !players.Any(x => x.IsHost) || !players.Any(x => x.IsLocal))
       return false;
+    if (_isMoving && (localId != LocalPlayer.Id || hostId != _nextHost?.Id))
+      return false;
 
-    _players = players;
-    LocalPlayer = players.First(x => x.IsLocal);
-    HostPlayer = players.First(x => x.IsHost);
-    State = NetworkState.Joined;
-    Raise(new PeerStartedEvent(LocalPlayer));
+    _token = token;
+    _nextId = nextId;
+    IsJoinable = joinable;
+    _hostOptions = new HostOptions { Name = name, MaxPlayers = Math.Clamp(maxPlayers, 1, NetworkLimits.MaxPlayers) };
+    if (_isMoving)
+      OnMoved(players);
+    else
+    {
+      SetPlayers(players);
+      State = NetworkState.Joined;
+      Raise(new PeerStartedEvent(LocalPlayer));
+    }
     return true;
   }
 
   /// <summary>
-  /// Sends a message to the host, who passes it on when it is not only for them
+  /// Sends a message to the host, who passes it on when it is not only for them. Keeps it when there is no host to send it to
   /// </summary>
-  /// <param name="receiver">Who it is for, null for everyone</param>
+  /// <param name="receiver">Who it is for</param>
+  /// <param name="player">The player it is for, for <see cref="MessageReceiver.Player"/></param>
   /// <param name="id">The id of its type</param>
   /// <param name="data">What the type wrote</param>
   /// <param name="delivery">How it travels</param>
-  private void SendMessageToHost(NetworkPlayer? receiver, ushort id, ReadOnlySpan<byte> data, Delivery delivery)
+  private void SendMessageToHost(
+    MessageReceiver receiver, NetworkPlayer? player, ushort id, ReadOnlySpan<byte> data, Delivery delivery)
   {
     var packet = receiver switch
     {
-      null => StartMessage(PacketKind.ToEveryone, delivery),
-      { IsHost: true } => StartMessage(PacketKind.ToHost, delivery),
-      _ => StartMessage(PacketKind.ToPlayer, delivery).Number(receiver.Id)
+      MessageReceiver.Everyone => StartMessage(PacketKind.ToEveryone, delivery),
+      MessageReceiver.Host => StartMessage(PacketKind.ToHost, delivery),
+      _ => StartMessage(PacketKind.ToPlayer, delivery).Number(player!.Id)
     };
-    SendToHost(packet.Number(id).Bytes(data).Packet, delivery);
+    var sent = State == NetworkState.Joined && Send(_hostConnection, packet.Number(id).Bytes(data).Packet, delivery);
+    if (!sent && delivery == Delivery.Reliable)
+      _held.Add(new HeldMessage(receiver, player, id, data.ToArray()));
   }
-
-  /// <summary>
-  /// Sends a packet to the host
-  /// </summary>
-  private void SendToHost(ReadOnlySpan<byte> packet, Delivery delivery) => Send(_hostConnection, packet, delivery);
 }

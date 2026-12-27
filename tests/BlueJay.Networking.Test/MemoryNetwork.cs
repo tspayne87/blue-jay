@@ -83,6 +83,15 @@ internal sealed class MemoryLink : INetworkLink
   public readonly HashSet<int> Full = new();
   public bool? Joinable;
   public bool Disposed;
+  public bool IsCutOff;
+  public bool CanHost = true;
+  public string? MovingTo;
+  public int Attempts;
+
+  /// <summary>
+  /// Where this link can be reached once it is a host
+  /// </summary>
+  public string Address => $"link {_network.Links.IndexOf(this)}";
 
   public MemoryLink(MemoryNetwork network, INetworkLinkEvents events)
   {
@@ -100,7 +109,58 @@ internal sealed class MemoryLink : INetworkLink
     Events.Connected(here.Id);
   }
 
-  public void Update() => Assert.False(Disposed);
+  public void Update()
+  {
+    Assert.False(Disposed);
+    if (MovingTo == null || IsCutOff)
+      return;
+    ++Attempts;
+    if (_network.Hosts.TryGetValue(MovingTo, out var host) && !host.IsCutOff)
+    {
+      MovingTo = null;
+      Connect(host);
+    }
+  }
+
+  public string? GetAddress(int connection)
+  {
+    var other = Ends[connection].Other.Link;
+    return other.CanHost ? other.Address : null;
+  }
+
+  public void MoveTo(string address)
+  {
+    Assert.DoesNotContain(Ends.Values, x => x.Open);
+    MovingTo = address;
+  }
+
+  public void TakeOver(HostOptions options)
+  {
+    Assert.DoesNotContain(Ends.Values, x => x.Open);
+    if (!CanHost)
+    {
+      Events.Failed(SessionReason.Error);
+      return;
+    }
+    _network.Hosts.Add(Address, this);
+    Events.Started(Address);
+  }
+
+  /// <summary>
+  /// Pulls the plug: everything on its way is lost, both sides time out, and no new connection works
+  /// </summary>
+  public void CutOff()
+  {
+    IsCutOff = true;
+    foreach (var end in Ends.Values.Where(x => x.Open))
+      foreach (var side in new[] { end, end.Other })
+      {
+        side.OnItsWay.Clear();
+        if (side.Open)
+          side.Link.Events.Disconnected(side.Id, SessionReason.TimedOut);
+        side.Open = false;
+      }
+  }
 
   public bool Send(int connection, ReadOnlySpan<byte> data, Delivery delivery)
   {

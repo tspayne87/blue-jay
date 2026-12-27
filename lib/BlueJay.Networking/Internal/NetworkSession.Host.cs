@@ -1,12 +1,12 @@
+using System.Security.Cryptography;
 using BlueJay.Networking.Events;
-using BlueJay.Networking.Internal;
 
-namespace BlueJay.Networking;
+namespace BlueJay.Networking.Internal;
 
 /// <content>
 /// What only the host does: letting players in, and passing messages on
 /// </content>
-public sealed partial class NetworkPeer
+internal sealed partial class NetworkSession
 {
   /// <summary>
   /// Connections that did not say hello yet, and until when they can
@@ -24,17 +24,7 @@ public sealed partial class NetworkPeer
   private readonly Dictionary<int, NetworkPlayer> _clients = new();
 
   /// <summary>
-  /// Connections that could not take a reliable packet. A client uses this too, for the connection to the host
-  /// </summary>
-  private readonly HashSet<int> _stuck = new();
-
-  /// <summary>
-  /// The most players
-  /// </summary>
-  private int _maxPlayers;
-
-  /// <summary>
-  /// The id to try first for the next player
+  /// The id to try first for the next player. A client keeps track of it too, in case it becomes the host
   /// </summary>
   private int _nextId;
 
@@ -43,7 +33,7 @@ public sealed partial class NetworkPeer
   /// </summary>
   private void OnClientConnected(int connection)
   {
-    if (State == NetworkState.Hosting && _pending.Count < MaxPending)
+    if (State == NetworkState.Hosting && _pending.Count < MaxPending + _absent.Count)
       _pending.Add(connection, After(HelloTimeout));
     else
       Close(connection, SessionReason.Full);
@@ -58,7 +48,7 @@ public sealed partial class NetworkPeer
     _pending.Remove(connection);
     _closing.Remove(connection);
     if (_clients.TryGetValue(connection, out var player))
-      RemoveClient(player, reason is SessionReason.TimedOut or SessionReason.Error ? reason : SessionReason.Left);
+      RemovePlayer(player, reason is SessionReason.TimedOut or SessionReason.Error ? reason : SessionReason.Left);
     _inbox!.Forget(connection);
   }
 
@@ -93,6 +83,8 @@ public sealed partial class NetworkPeer
     }
 
     var reader = new PacketReader(packet.AsSpan(1));
+    if (kind == PacketKind.Rejoin && delivery == Delivery.Reliable)
+      return OnRejoin(connection, ref reader);
     if (kind != PacketKind.Hello || delivery != Delivery.Reliable || reader.Rest.Length <= Marker.Length || !reader.Rest.StartsWith(Marker))
       return false;
     reader = new PacketReader(reader.Rest[Marker.Length..]);
@@ -113,22 +105,26 @@ public sealed partial class NetworkPeer
       return Refuse(connection, SessionReason.WrongVersion);
     if (!IsJoinable)
       return Refuse(connection, SessionReason.NotJoinable);
-    if (_players.Length >= _maxPlayers)
+    if (_players.Length >= _hostOptions.MaxPlayers)
       return Refuse(connection, SessionReason.Full);
 
     var player = new NetworkPlayer(TakeId(), name, false, false) { Connection = connection };
-    _writer.Start(PacketKind.Welcome).Number(player.Id).Number(HostPlayer.Id).Number(_players.Length + 1);
-    foreach (var other in _players.Append(player))
-      _writer.Number(other.Id).Byte(other.IsReady ? (byte)1 : (byte)0).Text(other.Name);
-    if (!_link!.Send(connection, _writer.Packet, Delivery.Reliable))
+    _tokens[player.Id] = RandomNumberGenerator.GetBytes(TokenSize);
+    _players = [.. _players, player];
+    if (!_link!.Send(connection, Welcome(player), Delivery.Reliable))
+    {
+      _players = _players.Where(x => x != player).ToArray();
+      _tokens.Remove(player.Id);
       return false;
+    }
 
-    TellClients(_writer.Start(PacketKind.PlayerJoined).Number(player.Id).Text(player.Name).Packet);
     _pending.Remove(connection);
+    _isMaybeCutOff = false;
+    TellClients(_writer.Start(PacketKind.PlayerJoined).Number(player.Id).Text(player.Name).Packet);
     _inbox!.Trust(connection);
     _clients.Add(connection, player);
-    _players = [.. _players, player];
     Raise(new PlayerJoinedEvent(player));
+    ChooseNextHost(player);
     return true;
   }
 
@@ -146,7 +142,7 @@ public sealed partial class NetworkPeer
     switch (kind)
     {
       case PacketKind.Goodbye:
-        RemoveClient(player, SessionReason.Left);
+        RemovePlayer(player, SessionReason.Left);
         Close(player.Connection, SessionReason.Left);
         return true;
 
@@ -165,24 +161,44 @@ public sealed partial class NetworkPeer
       case PacketKind.ToHost or PacketKind.ToEveryone or PacketKind.ToPlayer:
         var target = kind == PacketKind.ToPlayer ? reader.Number() : -1;
         var id = (ushort)reader.Number();
-        if (reader.IsBroken || !IsAllowed(reader.Rest.Length, delivery) || target == HostPlayer.Id || target == player.Id)
+        if (reader.IsBroken || !IsAllowed(reader.Rest.Length, delivery) || target == player.Id)
           return false;
-
-        if (kind == PacketKind.ToPlayer)
-        {
-          // Not read here, the player it is for does that. Someone who just left is no mistake of the sender
-          if (!_types.TryGetValue(id, out var type) || type.Rule == NetworkRule.HostOnly)
-            Report($"Message {id} is not known, or only the host can send it", player);
-          else if (FindPlayer(target) is { } receiver)
-            SendMessage(player, receiver, id, reader.Rest, delivery);
-        }
-        else if (RaiseMessage(player, id, packet.AsMemory(packet.Length - reader.Rest.Length)) && kind == PacketKind.ToEveryone)
-          SendMessage(player, null, id, reader.Rest, delivery);
+        OnPlayerMessage(player, kind, target, id, packet.AsMemory(packet.Length - reader.Rest.Length), delivery);
         return true;
+
+      case PacketKind.Settled:
+        _unsettled.Remove(player.Connection);
+        return reader.IsComplete;
 
       default:
         return false;
     }
+  }
+
+  /// <summary>
+  /// Handles a player's message, and passes it on when it is not only for the host
+  /// </summary>
+  /// <param name="player">Who sent it</param>
+  /// <param name="kind">Who it is for</param>
+  /// <param name="target">The id of the player it is for, for <see cref="PacketKind.ToPlayer"/></param>
+  /// <param name="id">The id of its type</param>
+  /// <param name="data">What the type wrote</param>
+  /// <param name="delivery">How it travels</param>
+  private void OnPlayerMessage(
+    NetworkPlayer player, PacketKind kind, int target, ushort id, ReadOnlyMemory<byte> data, Delivery delivery)
+  {
+    if (kind == PacketKind.ToPlayer && target != LocalPlayer.Id)
+    {
+      // Not read here, the player it is for does that. Someone who just left is no mistake of the sender
+      if (!_types.TryGetValue(id, out var type) || type.Rule == NetworkRule.HostOnly)
+        Report($"Message {id} is not known, or only the host can send it", player);
+      else if (FindPlayer(target) is { } receiver)
+        SendMessage(player, receiver, id, data.Span, delivery);
+    }
+    else if (kind == PacketKind.ToHost && _isHandingOver)
+      _requests.Add((player.Id, id, data)); // For the next host
+    else if (RaiseMessage(player, id, data) && kind == PacketKind.ToEveryone)
+      SendMessage(player, null, id, data.Span, delivery);
   }
 
   /// <summary>
@@ -197,46 +213,69 @@ public sealed partial class NetworkPeer
   {
     var packet = StartMessage(PacketKind.Message, delivery).Number(sender.Id).Number(id).Bytes(data).Packet;
     if (receiver != null)
-    {
-      Send(receiver.Connection, packet, delivery);
-      return;
-    }
-    foreach (var client in _clients.Values)
-      if (client != sender)
-        Send(client.Connection, packet, delivery);
+      SendTo(receiver, packet, delivery);
+    else
+      SendToAll(packet, delivery, sender);
   }
 
   /// <summary>
   /// Tells every client about a change
   /// </summary>
-  private void TellClients(ReadOnlySpan<byte> packet)
-  {
-    foreach (var connection in _clients.Keys)
-      Send(connection, packet, Delivery.Reliable);
-  }
+  private void TellClients(ReadOnlySpan<byte> packet) => SendToAll(packet, Delivery.Reliable, null);
 
   /// <summary>
   /// Tells every client except the player itself if a player is ready
   /// </summary>
   private void TellReady(NetworkPlayer player)
+    => SendToAll(_writer.Start(PacketKind.PlayerReady).Number(player.Id).Flag(player.IsReady).Packet, Delivery.Reliable, player);
+
+  /// <summary>
+  /// Sends a packet to every client
+  /// </summary>
+  private void SendToAll(ReadOnlySpan<byte> packet, Delivery delivery, NetworkPlayer? except)
   {
-    var packet = _writer.Start(PacketKind.PlayerReady).Number(player.Id).Byte(player.IsReady ? (byte)1 : (byte)0).Packet;
-    foreach (var client in _clients.Values)
-      if (client != player)
-        Send(client.Connection, packet, Delivery.Reliable);
+    foreach (var player in _players)
+      if (player != except)
+        SendTo(player, packet, delivery);
+  }
+
+  /// <summary>
+  /// Sends a packet to a client, or keeps it for one who did not come back yet
+  /// </summary>
+  private void SendTo(NetworkPlayer player, ReadOnlySpan<byte> packet, Delivery delivery)
+  {
+    if (_clients.ContainsKey(player.Connection))
+      Send(player.Connection, packet, delivery);
+    else if (delivery == Delivery.Reliable && _absent.TryGetValue(player, out var kept))
+      kept.Add(packet);
   }
 
   /// <summary>
   /// Takes a player out of the session and tells the others. Does nothing if they are already out
   /// </summary>
-  private void RemoveClient(NetworkPlayer player, SessionReason reason)
+  private void RemovePlayer(NetworkPlayer player, SessionReason reason)
   {
-    if (!_clients.Remove(player.Connection))
+    if (!_clients.Remove(player.Connection) & !_absent.Remove(player))
       return;
     _stuck.Remove(player.Connection);
+    _unsettled.Remove(player.Connection);
+    _tokens.Remove(player.Id);
     _players = _players.Where(x => x != player).ToArray();
     Raise(new PlayerLeftEvent(player, reason));
     TellClients(_writer.Start(PacketKind.PlayerLeft).Number(player.Id).Byte((byte)reason).Packet);
+    ChooseNextHost();
+  }
+
+  /// <summary>
+  /// Builds what a client needs to know when it comes in
+  /// </summary>
+  private ReadOnlySpan<byte> Welcome(NetworkPlayer player)
+  {
+    _writer.Start(PacketKind.Welcome).Number(player.Id).Number(LocalPlayer.Id).Number(_nextId).Bytes(_tokens[player.Id])
+      .Number(_hostOptions.MaxPlayers).Flag(IsJoinable).Text(_hostOptions.Name).Number(_players.Length);
+    foreach (var other in _players)
+      _writer.Number(other.Id).Flag(other.IsReady).Text(other.Name);
+    return _writer.Packet;
   }
 
   /// <summary>
@@ -270,8 +309,13 @@ public sealed partial class NetworkPeer
     do
     {
       id = _nextId;
-      _nextId = _nextId == ushort.MaxValue ? 1 : _nextId + 1;
+      _nextId = IdAfter(id);
     } while (FindPlayer(id) != null);
     return id;
   }
+
+  /// <summary>
+  /// The id that comes after another
+  /// </summary>
+  private static int IdAfter(int id) => id == ushort.MaxValue ? 1 : id + 1;
 }

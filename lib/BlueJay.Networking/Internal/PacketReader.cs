@@ -48,6 +48,11 @@ internal ref struct PacketReader(ReadOnlySpan<byte> data)
   public string Text() => Encoding.UTF8.GetString(Take(Number()));
 
   /// <summary>
+  /// Reads bytes that have no length in front
+  /// </summary>
+  public ReadOnlySpan<byte> Bytes(int size) => Take(size);
+
+  /// <summary>
   /// Reads a reason, one that this version does not know becomes <see cref="SessionReason.Error"/>
   /// </summary>
   public SessionReason Reason()

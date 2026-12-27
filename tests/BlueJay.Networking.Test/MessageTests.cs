@@ -472,6 +472,9 @@ public class MessageTests
     Assert.Equal(NetworkState.Joined, ann.Peer.State); // Unreliable ones may be lost
     ann.Say(NetworkMessage.ToHost(new Number(1)));
     world.Frames();
+    Assert.Equal(NetworkState.Joined, ann.Peer.State); // Maybe the host is gone, and the link is about to say so
+    world.Clock.Advance(1);
+    world.Frames();
     Assert.Equal(SessionReason.Error, ann.Got<PeerEndedEvent>().Reason);
     Assert.Equal(["Host"], host.Names);
   }

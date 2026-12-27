@@ -36,6 +36,11 @@ internal sealed class PacketWriter
   }
 
   /// <summary>
+  /// Adds a yes or no
+  /// </summary>
+  public PacketWriter Flag(bool value) => Byte(value ? (byte)1 : (byte)0);
+
+  /// <summary>
   /// Adds an id or a count
   /// </summary>
   public PacketWriter Number(int value)

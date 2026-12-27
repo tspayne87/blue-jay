@@ -30,10 +30,10 @@ public class LeavingTests
   }
 
   [Fact]
-  public void TheHostLeavingEndsItForEveryoneAfterTheLastMessage()
+  public void TheHostCanEndItForEveryoneAfterTheLastMessage()
   {
     using var world = new NetworkWorld();
-    var host = world.Host();
+    var host = world.Host(keep: false);
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
     host.SayNow(NetworkMessage.ToEveryone(new Number(1)));
@@ -111,7 +111,7 @@ public class LeavingTests
   public void LosingAConnectionHasItsOwnReason()
   {
     using var world = new NetworkWorld();
-    var host = world.Host();
+    var host = world.Host(keep: false);
     var ann = world.Join("Ann");
     host.Connector.Last!.Lose(SessionReason.TimedOut);
     ann.Connector.Last!.Lose(SessionReason.TimedOut);

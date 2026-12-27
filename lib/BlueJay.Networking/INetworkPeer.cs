@@ -17,7 +17,7 @@ public interface INetworkPeer
   NetworkState State { get; }
 
   /// <summary>
-  /// If this player decides what happens, also true without a session. Check it when it is needed instead of remembering it
+  /// If this player decides what happens, also true without a session. It can change when the host leaves, so check it when it is needed instead of remembering it
   /// </summary>
   bool IsHost { get; }
 
@@ -37,7 +37,7 @@ public interface INetworkPeer
   NetworkPlayer HostPlayer { get; }
 
   /// <summary>
-  /// What others need to join this session, null when offline or still starting
+  /// What others need to join this session, null when offline or still starting. Changes with the host
   /// </summary>
   NetworkAddress? Address { get; }
 
@@ -57,7 +57,8 @@ public interface INetworkPeer
   /// another view and on in that view's Enter, so nothing goes to the old view
   /// </summary>
   /// <remarks>
-  /// Keep it off for a few seconds at most, as someone who is joining gives up after 10
+  /// Keep it off for a few seconds at most, as someone who is joining gives up after 10, and a new host waits 10 for
+  /// everyone
   /// </remarks>
   bool IsReceiving { get; set; }
 
@@ -78,7 +79,8 @@ public interface INetworkPeer
   bool Join(NetworkAddress address);
 
   /// <summary>
-  /// Leaves the session, or stops starting or joining one. Leaving as the host ends the session for everyone
+  /// Leaves the session, or stops starting or joining one. When the host leaves another player takes
+  /// over, see <see cref="HostOptions.KeepWhenHostLeaves"/>
   /// </summary>
   /// <remarks>
   /// Takes effect at once: what is still waiting is dropped and only <see cref="Events.PeerEndedEvent"/> follows. Reliable messages

@@ -11,13 +11,9 @@ namespace BlueJay.Networking.Internal;
 /// <param name="waiting">The connections a goodbye was sent to</param>
 /// <param name="deadline">When to stop waiting, a timestamp of the session's clock</param>
 /// <param name="reason">What to tell connections that did not answer</param>
-internal sealed class LeavingLink(INetworkLink link, NetworkInbox inbox, HashSet<int> waiting, long deadline, SessionReason reason) : IDisposable
+internal sealed class LeavingLink(INetworkLink link, NetworkInbox inbox, HashSet<int> waiting, long deadline, SessionReason reason) : ILeaving
 {
-  /// <summary>
-  /// Handles the answers that came in
-  /// </summary>
-  /// <param name="now">The current timestamp</param>
-  /// <returns>Will return true when there is nothing left to wait for</returns>
+  /// <inheritdoc />
   public bool Update(long now)
   {
     link.Update();
