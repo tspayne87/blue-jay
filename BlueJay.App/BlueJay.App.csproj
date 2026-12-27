@@ -5,6 +5,8 @@
     <RollForward>Major</RollForward>
     <PublishReadyToRun>false</PublishReadyToRun>
     <TieredCompilation>false</TieredCompilation>
+    <!-- Turns on the Steam sample in BlueJay.Shared, the mobile apps have no Steam -->
+    <DefineConstants>$(DefineConstants);STEAM</DefineConstants>
   </PropertyGroup>
   <PropertyGroup>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -30,6 +32,7 @@
     <ProjectReference Include="..\lib\BlueJay.LDtk\BlueJay.LDtk.csproj" />
     <!-- Built first so Content.mgcb loads the current LDtk importer, not used by the app itself -->
     <ProjectReference Include="..\lib\BlueJay.LDtk.Pipeline\BlueJay.LDtk.Pipeline.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\lib\BlueJay.Steam\BlueJay.Steam.csproj" />
     <ProjectReference Include="..\lib\BlueJay.UI.Component\BlueJay.UI.Component.csproj" />
     <ProjectReference Include="..\lib\BlueJay.UI\BlueJay.UI.csproj" />
     <ProjectReference Include="..\lib\BlueJay\BlueJay.csproj" />

@@ -21,12 +21,25 @@ namespace BlueJay.Shared.Components
   <Button @Select=""OnBreakoutClick()"">{{BreakoutTitle}}</Button>
   <Button @Select=""OnLayoutClick()"">{{LayoutTitle}}</Button>
   <Button @Select=""OnLDtkClick()"">{{LDtkTitle}}</Button>
-  <Button Style=""ColumnSpan: 3"" @Select=""OnUIComponentClick()"">{{UIComponentTitle}}</Button>
+  " + LastRow + @"
 </Container>
   ")]
   [Component(typeof(Button))]
   public class TitleViewComponent : UIComponent
   {
+#if STEAM
+    /// <summary>
+    /// The last row of buttons, only the desktop app has Steam
+    /// </summary>
+    private const string LastRow = @"<Button Style=""ColumnSpan: 2"" @Select=""OnUIComponentClick()"">{{UIComponentTitle}}</Button>
+  <Button @Select=""OnSteamClick()"">Steam</Button>";
+#else
+    /// <summary>
+    /// The last row of buttons
+    /// </summary>
+    private const string LastRow = @"<Button Style=""ColumnSpan: 3"" @Select=""OnUIComponentClick()"">{{UIComponentTitle}}</Button>";
+#endif
+
     /// <summary>
     /// The view collection we will use to transition between games
     /// </summary>
@@ -109,5 +122,17 @@ namespace BlueJay.Shared.Components
       _views.SetCurrent<UIComponentView>();
       return true;
     }
+
+#if STEAM
+    /// <summary>
+    /// Callback method that is triggered when the user clicks the element in the component
+    /// </summary>
+    /// <returns>Will return true to continue propegation</returns>
+    public bool OnSteamClick()
+    {
+      _views.SetCurrent<SteamView>();
+      return true;
+    }
+#endif
   }
 }

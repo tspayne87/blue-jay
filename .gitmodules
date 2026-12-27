@@ -1,0 +1,4 @@
+[submodule "external/Facepunch.Steamworks"]
+	path = external/Facepunch.Steamworks
+	url = https://github.com/Facepunch/Facepunch.Steamworks.git
+	shallow = true

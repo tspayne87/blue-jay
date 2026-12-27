@@ -12,12 +12,34 @@ using System;
 using BlueJay.Core.Container;
 using BlueJay.Core.Containers;
 using BlueJay.Utils;
+#if STEAM
+using BlueJay.Steam;
+#endif
 
 namespace BlueJay.Shared
 {
   public class BlueJayAppGame : ComponentSystemGame
   {
+#if STEAM
+    /// <summary>
+    /// The connection to Steam, owned by Program.cs
+    /// </summary>
+    private readonly SteamSession _steam;
+
+    /// <summary>
+    /// Constructor for the desktop app, the only one with Steam
+    /// </summary>
+    /// <param name="steam">The connection to Steam</param>
+    public BlueJayAppGame(SteamSession steam)
+      : this()
+    {
+      _steam = steam;
+    }
+
+    private BlueJayAppGame()
+#else
     public BlueJayAppGame()
+#endif
     {
       Content.RootDirectory = "Content";
       Window.AllowUserResizing = true;
@@ -30,6 +52,9 @@ namespace BlueJay.Shared
       serviceCollection.AddUI();
       serviceCollection.AddComponentUI();
       serviceCollection.AddBlueJayLDtk();
+#if STEAM
+      serviceCollection.AddBlueJaySteam(_steam);
+#endif
 
       // Add Custom scoped items
       serviceCollection.AddScoped<BreakoutGameService>();

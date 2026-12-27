@@ -113,6 +113,18 @@ const config = {
             { text: 'Events', link: '/api/common/events' },
             { text: 'Systems', link: '/api/common/systems' },
           ]
+        },
+        {
+          text: 'BlueJay.Steam',
+          children: [
+            { text: 'Introduction', link: '/api/steam/introduction' },
+            { text: 'Session', link: '/api/steam/session' },
+            { text: 'Stats', link: '/api/steam/stats' },
+            { text: 'Friends', link: '/api/steam/friends' },
+            { text: 'Leaderboards', link: '/api/steam/leaderboards' },
+            { text: 'Cloud', link: '/api/steam/cloud' },
+            { text: 'Events', link: '/api/steam/events' }
+          ]
         }
       ]
     }

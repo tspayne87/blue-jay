@@ -1,0 +1,115 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <PackageId>BlueJay.Steam.Facepunch</PackageId>
+    <Description>Facepunch.Steamworks compiled for net8.0 with the Windows, Linux and macOS versions in one package, used by BlueJay.Steam.</Description>
+    <Copyright>Facepunch.Steamworks is Copyright (c) 2016 Facepunch Studios LTD</Copyright>
+    <AssemblyName>Facepunch.Steamworks</AssemblyName>
+    <RootNamespace>Steamworks</RootNamespace>
+  </PropertyGroup>
+
+  <!-- The code is Facepunch's and is not changed here, so it is compiled with their settings instead of the ones for lib -->
+  <PropertyGroup>
+    <LangVersion>10</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- NU5131 only concerns packages.config projects, which cannot target net8.0 -->
+    <NoWarn>$(NoWarn);1701;1702;1705;618;1591;0219;NU5131</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <FacepunchRoot>$(MSBuildThisFileDirectory)..\..\external\Facepunch.Steamworks\</FacepunchRoot>
+    <FacepunchSource>$(FacepunchRoot)Facepunch.Steamworks\</FacepunchSource>
+    <SteamNative>$(FacepunchRoot)UnityPlugin\redistributable_bin\</SteamNative>
+  </PropertyGroup>
+
+  <!--
+    Facepunch fixes the platform when it is compiled: the native library's name and how the callback structs are packed.
+    A normal build makes the version for the runtime being built for, or for this machine. Packing makes both.
+  -->
+  <PropertyGroup>
+    <IsRidAgnostic>false</IsRidAgnostic>
+    <SteamRuntime>$(RuntimeIdentifier)</SteamRuntime>
+    <SteamArchitecture>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</SteamArchitecture>
+    <SteamRuntime Condition="'$(SteamRuntime)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">win-x64</SteamRuntime>
+    <SteamRuntime Condition="'$(SteamRuntime)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">osx-$(SteamArchitecture)</SteamRuntime>
+    <SteamRuntime Condition="'$(SteamRuntime)' == ''">linux-$(SteamArchitecture)</SteamRuntime>
+
+    <SteamPlatform Condition="'$(SteamPlatform)' == '' And $(SteamRuntime.StartsWith('win'))">Windows</SteamPlatform>
+    <SteamPlatform Condition="'$(SteamPlatform)' == ''">Posix</SteamPlatform>
+    <DefineConstants Condition="'$(SteamPlatform)' == 'Windows'">$(DefineConstants);PLATFORM_WIN64;PLATFORM_WIN;PLATFORM_64</DefineConstants>
+    <DefineConstants Condition="'$(SteamPlatform)' == 'Posix'">$(DefineConstants);PLATFORM_POSIX</DefineConstants>
+
+    <!-- Kept apart so building one version never leaves its files in the other -->
+    <OutputPath>bin\$(Configuration)\$(SteamPlatform)\</OutputPath>
+    <IntermediateOutputPath>obj\$(Configuration)\$(SteamPlatform)\</IntermediateOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(FacepunchSource)**\*.cs" Exclude="$(FacepunchSource)bin\**;$(FacepunchSource)obj\**" LinkBase="Facepunch.Steamworks" />
+  </ItemGroup>
+
+  <!-- The native file each runtime loads -->
+  <ItemGroup>
+    <SteamNativeFile Include="$(SteamNative)win64\steam_api64.dll" Runtime="win-x64" Platform="Windows" />
+    <SteamNativeFile Include="$(SteamNative)linux64\libsteam_api.so" Runtime="linux-x64" Platform="Posix" />
+    <SteamNativeFile Include="$(SteamNative)linuxarm64\libsteam_api.so" Runtime="linux-arm64" Platform="Posix" />
+    <!-- One file holds both macOS architectures -->
+    <SteamNativeFile Include="$(SteamNative)osx\libsteam_api.dylib" Runtime="osx-x64" Platform="Posix" />
+    <SteamNativeFile Include="$(SteamNative)osx\libsteam_api.dylib" Runtime="osx-arm64" Platform="Posix" />
+  </ItemGroup>
+
+  <!-- Projects in this repository get the native file for their runtime next to their exe -->
+  <PropertyGroup>
+    <SteamNativePath Condition="'$(SteamRuntime)' == 'win-x64'">$(SteamNative)win64\steam_api64.dll</SteamNativePath>
+    <SteamNativePath Condition="'$(SteamRuntime)' == 'linux-x64'">$(SteamNative)linux64\libsteam_api.so</SteamNativePath>
+    <SteamNativePath Condition="'$(SteamRuntime)' == 'linux-arm64'">$(SteamNative)linuxarm64\libsteam_api.so</SteamNativePath>
+    <SteamNativePath Condition="'$(SteamRuntime)' == 'osx-x64' Or '$(SteamRuntime)' == 'osx-arm64'">$(SteamNative)osx\libsteam_api.dylib</SteamNativePath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SteamNativePath)' != ''">
+    <None Include="$(SteamNativePath)" Link="$([System.IO.Path]::GetFileName('$(SteamNativePath)'))" CopyToOutputDirectory="PreserveNewest" Pack="false" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="CheckSteamSource" BeforeTargets="BeforeBuild;CoreCompile">
+    <Error Condition="!Exists('$(FacepunchSource)SteamClient.cs')" Text="The Facepunch.Steamworks submodule is missing. Run this in the repository root: git submodule update --init" />
+    <Error Condition="'$(SteamNativePath)' == ''" Text="Steam has no native file for $(SteamRuntime)." />
+  </Target>
+
+  <!--
+    Package layout: games compile against ref, then NuGet picks the version and native file for the runtime.
+    There is no lib folder because no single version works everywhere.
+  -->
+  <PropertyGroup>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddSteamPlatformsToPackage</TargetsForTfmSpecificContentInPackage>
+    <!-- The symbols travel inside the assembly, a symbol package cannot hold two versions of it -->
+    <DebugType>embedded</DebugType>
+    <IncludeSymbols>false</IncludeSymbols>
+  </PropertyGroup>
+
+  <Target Name="AddSteamPlatformsToPackage" DependsOnTargets="CheckSteamSource">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Build" Properties="SteamPlatform=Windows;NoBuild=false" RemoveProperties="RuntimeIdentifier" />
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Build" Properties="SteamPlatform=Posix;NoBuild=false" RemoveProperties="RuntimeIdentifier" />
+
+    <PropertyGroup>
+      <_SteamBin>$(MSBuildProjectDirectory)\bin\$(Configuration)\</_SteamBin>
+      <_SteamObj>$(MSBuildProjectDirectory)\obj\$(Configuration)\</_SteamObj>
+    </PropertyGroup>
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(_SteamObj)Windows\$(TargetFramework)\ref\$(AssemblyName).dll" PackagePath="ref/$(TargetFramework)" />
+      <TfmSpecificPackageFile Include="$(_SteamBin)Windows\$(TargetFramework)\$(AssemblyName).xml" PackagePath="ref/$(TargetFramework)" />
+      <TfmSpecificPackageFile Include="$(_SteamBin)%(SteamNativeFile.Platform)\$(TargetFramework)\$(AssemblyName).dll" PackagePath="runtimes/%(SteamNativeFile.Runtime)/lib/$(TargetFramework)" />
+      <TfmSpecificPackageFile Include="@(SteamNativeFile)" PackagePath="runtimes/%(SteamNativeFile.Runtime)/native" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="\" />
+    <None Include="$(FacepunchRoot)LICENSE" Pack="true" PackagePath="licenses\Facepunch.Steamworks" Visible="false" />
+  </ItemGroup>
+
+</Project>
