@@ -1,7 +1,7 @@
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Services;
 using Steamworks;
 
-namespace BlueJay.Steam.Internal;
+namespace BlueJay.Networking.Steam.Internal;
 
 /// <summary>
 /// Steam's files through Facepunch.Steamworks

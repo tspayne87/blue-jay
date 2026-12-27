@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// How Steam shows the scores of a leaderboard on its own pages

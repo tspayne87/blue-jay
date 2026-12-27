@@ -115,7 +115,7 @@ const config = {
           ]
         },
         {
-          text: 'BlueJay.Steam',
+          text: 'BlueJay.Networking.Steam',
           children: [
             { text: 'Introduction', link: '/api/steam/introduction' },
             { text: 'Session', link: '/api/steam/session' },

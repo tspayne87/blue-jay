@@ -1,7 +1,7 @@
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace BlueJay.Steam.Test;
+namespace BlueJay.Networking.Steam.Test;
 
 /// <summary>
 /// Tests for files in the Steam Cloud

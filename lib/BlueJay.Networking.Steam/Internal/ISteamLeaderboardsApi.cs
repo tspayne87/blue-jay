@@ -1,6 +1,6 @@
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Services;
 
-namespace BlueJay.Steam.Internal;
+namespace BlueJay.Networking.Steam.Internal;
 
 /// <summary>
 /// A score on a leaderboard as Steam gives it

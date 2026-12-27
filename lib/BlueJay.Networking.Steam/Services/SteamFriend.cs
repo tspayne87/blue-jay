@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// A Steam user as they were when they were read, it does not change afterwards

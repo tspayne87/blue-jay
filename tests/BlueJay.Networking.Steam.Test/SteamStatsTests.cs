@@ -1,8 +1,8 @@
-using BlueJay.Steam.Events;
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Events;
+using BlueJay.Networking.Steam.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace BlueJay.Steam.Test;
+namespace BlueJay.Networking.Steam.Test;
 
 /// <summary>
 /// Tests for stats and achievements

@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Events;
+namespace BlueJay.Networking.Steam.Events;
 
 /// <summary>
 /// Sent when handling a Steam callback or request threw an exception. The game keeps running, this is meant for logging

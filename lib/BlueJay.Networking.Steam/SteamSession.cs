@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using BlueJay.Events.Interfaces;
-using BlueJay.Steam.Events;
-using BlueJay.Steam.Internal;
+using BlueJay.Networking.Steam.Events;
+using BlueJay.Networking.Steam.Internal;
 
-namespace BlueJay.Steam;
+namespace BlueJay.Networking.Steam;
 
 /// <summary>
 /// The connection to Steam. Start it in Program.cs before the game is created, and dispose it after the game

@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// The sizes Steam has avatars in

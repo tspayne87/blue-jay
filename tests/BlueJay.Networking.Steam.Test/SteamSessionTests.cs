@@ -1,6 +1,6 @@
-using BlueJay.Steam.Events;
+using BlueJay.Networking.Steam.Events;
 
-namespace BlueJay.Steam.Test;
+namespace BlueJay.Networking.Steam.Test;
 
 /// <summary>
 /// Tests for starting, using and ending the connection to Steam

@@ -1,11 +1,11 @@
 using BlueJay.Core.Container;
 using BlueJay.Core.Containers;
 using BlueJay.Events.Interfaces;
-using BlueJay.Steam.Events;
-using BlueJay.Steam.Internal;
+using BlueJay.Networking.Steam.Events;
+using BlueJay.Networking.Steam.Internal;
 using Microsoft.Xna.Framework;
 
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// The player's friends for one view, does nothing while Steam is not available

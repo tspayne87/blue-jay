@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Events;
+namespace BlueJay.Networking.Steam.Events;
 
 /// <summary>
 /// Sent when Steam has handled <see cref="Services.ISteamStats.Store"/>

@@ -1,4 +1,4 @@
-namespace BlueJay.Steam;
+namespace BlueJay.Networking.Steam;
 
 /// <summary>
 /// How <see cref="SteamSession.Start"/> connects to Steam

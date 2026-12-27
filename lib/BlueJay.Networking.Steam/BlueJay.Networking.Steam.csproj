@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <PackageId>BlueJay.Steam</PackageId>
+    <PackageId>BlueJay.Networking.Steam</PackageId>
     <Description>Steam for BlueJay games: Steam features as injectable services and Steam callbacks as events.</Description>
     <!-- Lets the game's runtime reach BlueJay.Steam.Facepunch, which is compiled per platform -->
     <IsRidAgnostic>false</IsRidAgnostic>
@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="BlueJay.Steam.Test" />
+    <InternalsVisibleTo Include="BlueJay.Networking.Steam.Test" />
   </ItemGroup>
 
   <ItemGroup>

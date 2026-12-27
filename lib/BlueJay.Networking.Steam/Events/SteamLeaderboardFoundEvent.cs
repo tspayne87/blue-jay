@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Services;
 
-namespace BlueJay.Steam.Events;
+namespace BlueJay.Networking.Steam.Events;
 
 /// <summary>
 /// Sent when looking for a leaderboard ended, see <see cref="ISteamLeaderboards.Find"/>

@@ -1,6 +1,6 @@
-using BlueJay.Steam.Internal;
+using BlueJay.Networking.Steam.Internal;
 
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// The player's stats and achievements, does nothing while Steam is not available

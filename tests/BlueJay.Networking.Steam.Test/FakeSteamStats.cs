@@ -1,8 +1,8 @@
-using BlueJay.Steam.Events;
-using BlueJay.Steam.Internal;
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Events;
+using BlueJay.Networking.Steam.Internal;
+using BlueJay.Networking.Steam.Services;
 
-namespace BlueJay.Steam.Test;
+namespace BlueJay.Networking.Steam.Test;
 
 /// <summary>
 /// Stands in for Steam's stats: "Wins" is a whole number, "Distance" a decimal, "FIRST" and "SECOND" are achievements

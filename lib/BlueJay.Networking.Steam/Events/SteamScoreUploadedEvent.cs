@@ -1,6 +1,6 @@
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Services;
 
-namespace BlueJay.Steam.Events;
+namespace BlueJay.Networking.Steam.Events;
 
 /// <summary>
 /// Sent when uploading a score ended, with the leaderboard as its target, see <see cref="ISteamLeaderboards.Upload"/>

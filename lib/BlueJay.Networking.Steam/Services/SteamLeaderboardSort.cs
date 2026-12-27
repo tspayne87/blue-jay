@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// Which scores are at the top of a leaderboard

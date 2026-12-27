@@ -1,8 +1,8 @@
-using BlueJay.Steam.Events;
+using BlueJay.Networking.Steam.Events;
 using Steamworks;
 using Steamworks.Data;
 
-namespace BlueJay.Steam.Internal;
+namespace BlueJay.Networking.Steam.Internal;
 
 /// <summary>
 /// The Steam client through Facepunch.Steamworks

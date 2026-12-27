@@ -27,7 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\lib\BlueJay\BlueJay.csproj" />
-    <ProjectReference Include="..\..\lib\BlueJay.Steam\BlueJay.Steam.csproj" />
+    <ProjectReference Include="..\..\lib\BlueJay.Networking.Steam\BlueJay.Networking.Steam.csproj" />
   </ItemGroup>
 
   <ItemGroup>

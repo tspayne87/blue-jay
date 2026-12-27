@@ -1,7 +1,7 @@
 using BlueJay.Component.System.Interfaces;
 using BlueJay.Events.Interfaces;
 
-namespace BlueJay.Steam.Systems;
+namespace BlueJay.Networking.Steam.Systems;
 
 /// <summary>
 /// Runs Steam's callbacks every frame and sends them to the view as events. Add it to every view that uses Steam, a view

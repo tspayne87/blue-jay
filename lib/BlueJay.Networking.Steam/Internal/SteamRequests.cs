@@ -1,7 +1,7 @@
 using BlueJay.Events.Interfaces;
-using BlueJay.Steam.Events;
+using BlueJay.Networking.Steam.Events;
 
-namespace BlueJay.Steam.Internal;
+namespace BlueJay.Networking.Steam.Internal;
 
 /// <summary>
 /// Makes requests to Steam for one view and brings the answers back to the game thread

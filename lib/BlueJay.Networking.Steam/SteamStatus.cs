@@ -1,4 +1,4 @@
-namespace BlueJay.Steam;
+namespace BlueJay.Networking.Steam;
 
 /// <summary>
 /// The state of the connection to Steam

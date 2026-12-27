@@ -1,6 +1,6 @@
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Services;
 
-namespace BlueJay.Steam.Events;
+namespace BlueJay.Networking.Steam.Events;
 
 /// <summary>
 /// Sent when something about a user changed, such as their name, status or game. Steam sends many of these after starting, and

@@ -1,9 +1,9 @@
 using BlueJay.Events;
-using BlueJay.Steam.Events;
-using BlueJay.Steam.Internal;
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Events;
+using BlueJay.Networking.Steam.Internal;
+using BlueJay.Networking.Steam.Services;
 
-namespace BlueJay.Steam.Test;
+namespace BlueJay.Networking.Steam.Test;
 
 /// <summary>
 /// Tests for finding, uploading to and downloading from leaderboards

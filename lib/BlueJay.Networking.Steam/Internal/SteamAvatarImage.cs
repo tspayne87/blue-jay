@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Internal;
+namespace BlueJay.Networking.Steam.Internal;
 
 /// <summary>
 /// An avatar's pixels as Steam gives them

@@ -1,6 +1,6 @@
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Services;
 
-namespace BlueJay.Steam.Events;
+namespace BlueJay.Networking.Steam.Events;
 
 /// <summary>
 /// Sent when downloading entries ended, with the leaderboard as its target, see <see cref="ISteamLeaderboards.DownloadTop"/>

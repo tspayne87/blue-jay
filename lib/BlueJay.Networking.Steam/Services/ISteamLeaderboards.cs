@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// Leaderboards of the game. Find one first, then upload and download with it

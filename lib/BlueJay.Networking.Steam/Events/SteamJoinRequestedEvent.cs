@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Events;
+namespace BlueJay.Networking.Steam.Events;
 
 /// <summary>
 /// Sent when the player picks "Join game" on a friend while the game runs. Friends can be joined when their game has set the

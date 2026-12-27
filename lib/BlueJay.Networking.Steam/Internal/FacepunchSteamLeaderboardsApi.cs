@@ -1,8 +1,8 @@
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Services;
 using Steamworks;
 using Steamworks.Data;
 
-namespace BlueJay.Steam.Internal;
+namespace BlueJay.Networking.Steam.Internal;
 
 /// <summary>
 /// Steam's leaderboards through Facepunch.Steamworks

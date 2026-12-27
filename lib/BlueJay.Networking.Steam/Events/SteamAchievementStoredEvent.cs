@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Events;
+namespace BlueJay.Networking.Steam.Events;
 
 /// <summary>
 /// Sent when Steam has stored an unlocked achievement, or shown the progress of one

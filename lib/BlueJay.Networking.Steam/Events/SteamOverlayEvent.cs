@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Events;
+namespace BlueJay.Networking.Steam.Events;
 
 /// <summary>
 /// Sent when the Steam overlay opens or closes over the game, a good time to pause

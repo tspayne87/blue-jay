@@ -13,7 +13,7 @@ using BlueJay.Core.Container;
 using BlueJay.Core.Containers;
 using BlueJay.Utils;
 #if STEAM
-using BlueJay.Steam;
+using BlueJay.Networking.Steam;
 #endif
 
 namespace BlueJay.Shared

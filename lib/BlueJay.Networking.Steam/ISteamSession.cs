@@ -1,4 +1,4 @@
-namespace BlueJay.Steam;
+namespace BlueJay.Networking.Steam;
 
 /// <summary>
 /// The game's connection to Steam, shared by every view. When Steam is not available the values are empty, nothing throws

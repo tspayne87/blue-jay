@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// The player's stats and achievements. Both have to be set up on the Steamworks site first, names are the API names there

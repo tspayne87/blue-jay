@@ -1,8 +1,8 @@
-using BlueJay.Steam.Internal;
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Internal;
+using BlueJay.Networking.Steam.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace BlueJay.Steam;
+namespace BlueJay.Networking.Steam;
 
 /// <summary>
 /// Registers the Steam services

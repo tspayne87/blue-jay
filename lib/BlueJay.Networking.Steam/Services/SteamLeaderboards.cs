@@ -1,8 +1,8 @@
 using BlueJay.Events.Interfaces;
-using BlueJay.Steam.Events;
-using BlueJay.Steam.Internal;
+using BlueJay.Networking.Steam.Events;
+using BlueJay.Networking.Steam.Internal;
 
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// Leaderboards for one view, does nothing while Steam is not available

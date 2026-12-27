@@ -1,5 +1,5 @@
 # Steam Nuget Package
-*BlueJay.Steam* connects a game to Steam. Steam's features are services you inject, and what Steam reports arrives as
+*BlueJay.Networking.Steam* connects a game to Steam. Steam's features are services you inject, and what Steam reports arrives as
 events in the event queue. It works on 64-bit Windows, Linux and macOS.
 
 ::: warning
@@ -8,14 +8,14 @@ Only Windows has been tested against Steam so far.
 
 ## Installation
 ```bash
-  dotnet add package BlueJay.Steam
+  dotnet add package BlueJay.Networking.Steam
 ```
 
 ## Setup
 Start Steam in *Program.cs*, before the game. Steam is then closed after the game is disposed.
 
 ```csharp
-  using BlueJay.Steam;
+  using BlueJay.Networking.Steam;
 
   // 480 is Valve's test game, use your own app id
   using var steam = SteamSession.Start(new SteamOptions { AppId = 480 });

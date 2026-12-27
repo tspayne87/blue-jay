@@ -4,14 +4,14 @@ using BlueJay.Core.Containers;
 using BlueJay.Core.Interfaces;
 using BlueJay.Events;
 using BlueJay.Interfaces;
-using BlueJay.Steam.Events;
-using BlueJay.Steam.Internal;
-using BlueJay.Steam.Services;
-using BlueJay.Steam.Systems;
+using BlueJay.Networking.Steam.Events;
+using BlueJay.Networking.Steam.Internal;
+using BlueJay.Networking.Steam.Services;
+using BlueJay.Networking.Steam.Systems;
 using BlueJay.Views;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace BlueJay.Steam.Test;
+namespace BlueJay.Networking.Steam.Test;
 
 /// <summary>
 /// The services of a game with two real views that use Steam, without a window

@@ -53,9 +53,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlueJay.LDtk.Test", "tests\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlueJay.Steam.Facepunch", "lib\BlueJay.Steam.Facepunch\BlueJay.Steam.Facepunch.csproj", "{A2CE76D9-B4CA-4F09-8CCC-DEBD72DA3351}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlueJay.Steam", "lib\BlueJay.Steam\BlueJay.Steam.csproj", "{266D05DA-6030-4AE2-B97C-608C406AEE6E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlueJay.Networking.Steam", "lib\BlueJay.Networking.Steam\BlueJay.Networking.Steam.csproj", "{266D05DA-6030-4AE2-B97C-608C406AEE6E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlueJay.Steam.Test", "tests\BlueJay.Steam.Test\BlueJay.Steam.Test.csproj", "{157D7DB6-F37D-40DF-A818-857A1877706A}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlueJay.Networking.Steam.Test", "tests\BlueJay.Networking.Steam.Test\BlueJay.Networking.Steam.Test.csproj", "{157D7DB6-F37D-40DF-A818-857A1877706A}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

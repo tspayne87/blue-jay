@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// A leaderboard found by <see cref="ISteamLeaderboards"/>. It is the target of the events about it, so a listener can follow

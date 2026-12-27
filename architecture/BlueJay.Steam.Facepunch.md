@@ -1,5 +1,5 @@
 # BlueJay Steam Facepunch
-Facepunch.Steamworks compiled for net8.0, as the base for `BlueJay.Steam`. The code comes from a git submodule at `external/Facepunch.Steamworks` and is not changed here. `lib/BlueJay.Steam.Facepunch/UPSTREAM.md` covers setup and updating.
+Facepunch.Steamworks compiled for net8.0, as the base for `BlueJay.Networking.Steam`. The code comes from a git submodule at `external/Facepunch.Steamworks` and is not changed here. `lib/BlueJay.Steam.Facepunch/UPSTREAM.md` covers setup and updating.
 
 ## Why compile it here
 Facepunch's NuGet package is from 2020, and its own projects target netstandard2.1 and net10.0. The submodule is outside `lib` because `PackNuget.ps1` packs every project in `lib` with a `<PackageId>`, and one of Facepunch's projects has one.

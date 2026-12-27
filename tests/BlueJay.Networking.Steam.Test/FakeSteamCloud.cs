@@ -1,7 +1,7 @@
-using BlueJay.Steam.Internal;
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Internal;
+using BlueJay.Networking.Steam.Services;
 
-namespace BlueJay.Steam.Test;
+namespace BlueJay.Networking.Steam.Test;
 
 /// <summary>
 /// Stands in for the Steam Cloud, with space for 10 bytes

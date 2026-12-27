@@ -1,4 +1,4 @@
-# BlueJay Steam
+# BlueJay Networking Steam
 Connects a game to Steam: Steam features as services, Steam callbacks as events. It is built on `BlueJay.Steam.Facepunch`. It has the session, the system that runs callbacks, the request helper, stats and achievements, friends with the overlay, leaderboards, and cloud saves. Lobbies, networking, Steam Input, Workshop and purchases are not wrapped; a game can use the `Steamworks` classes for those directly.
 
 ## Using it
@@ -54,7 +54,7 @@ Inject `ISteamCloud`, a singleton. Its files are on this computer and Steam sync
 - **Check what `Write` returns.** It is false when there is no space, and the old save is then kept. Empty data is refused too, as Facepunch reads an empty file the same as a missing one.
 - **Names** can have folders, separated by /. Do not let two differ only in case: on Windows, Steam found a file under a different case.
 - **Cloud turned off by the player:** files still work but stay on this computer. `IsEnabled` tells.
-- **Without Steam** nothing is saved. `BlueJay.Steam` does not write files elsewhere, so a game that also runs without Steam does that itself.
+- **Without Steam** nothing is saved. `BlueJay.Networking.Steam` does not write files elsewhere, so a game that also runs without Steam does that itself.
 - `Delete` also removes the file from the player's other computers.
 - Calls run on the game thread, so save large files at a moment when a short stop does not show.
 

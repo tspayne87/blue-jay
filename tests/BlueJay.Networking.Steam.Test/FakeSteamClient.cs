@@ -1,6 +1,6 @@
-using BlueJay.Steam.Internal;
+using BlueJay.Networking.Steam.Internal;
 
-namespace BlueJay.Steam.Test;
+namespace BlueJay.Networking.Steam.Test;
 
 /// <summary>
 /// Stands in for the Steam client. Callbacks added to <see cref="Waiting"/> are raised by the next RunCallbacks, like Steam does

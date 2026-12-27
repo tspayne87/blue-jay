@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using BlueJay.Core.Container;
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Services;
 
-namespace BlueJay.Steam.Events;
+namespace BlueJay.Networking.Steam.Events;
 
 /// <summary>
 /// Sent when a request for an avatar ended, see <see cref="ISteamFriends.RequestAvatar"/>

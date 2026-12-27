@@ -1,7 +1,7 @@
 using System.Text;
-using BlueJay.Steam.Internal;
+using BlueJay.Networking.Steam.Internal;
 
-namespace BlueJay.Steam.Services;
+namespace BlueJay.Networking.Steam.Services;
 
 /// <summary>
 /// Files in the Steam Cloud, does nothing while Steam is not available

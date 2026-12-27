@@ -1,4 +1,4 @@
-namespace BlueJay.Steam.Internal;
+namespace BlueJay.Networking.Steam.Internal;
 
 /// <summary>
 /// The parts of the Steam client the session uses. Facepunch's classes are static, this lets tests replace them

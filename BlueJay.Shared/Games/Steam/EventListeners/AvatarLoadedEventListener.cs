@@ -5,7 +5,7 @@ using BlueJay.Component.System.Interfaces;
 using BlueJay.Core;
 using BlueJay.Events;
 using BlueJay.Events.Interfaces;
-using BlueJay.Steam.Events;
+using BlueJay.Networking.Steam.Events;
 using Microsoft.Xna.Framework;
 
 namespace BlueJay.Shared.Games.Steam.EventListeners

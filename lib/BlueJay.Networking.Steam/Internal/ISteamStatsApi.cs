@@ -1,6 +1,6 @@
-using BlueJay.Steam.Services;
+using BlueJay.Networking.Steam.Services;
 
-namespace BlueJay.Steam.Internal;
+namespace BlueJay.Networking.Steam.Internal;
 
 /// <summary>
 /// Steam's stats and achievements, only to be used while Steam is available. Facepunch's class is static, this lets tests

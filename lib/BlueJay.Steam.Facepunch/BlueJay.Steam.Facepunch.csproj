@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <PackageId>BlueJay.Steam.Facepunch</PackageId>
-    <Description>Facepunch.Steamworks compiled for net8.0 with the Windows, Linux and macOS versions in one package, used by BlueJay.Steam.</Description>
+    <Description>Facepunch.Steamworks compiled for net8.0 with the Windows, Linux and macOS versions in one package, used by BlueJay.Networking.Steam.</Description>
     <Copyright>Facepunch.Steamworks is Copyright (c) 2016 Facepunch Studios LTD</Copyright>
     <AssemblyName>Facepunch.Steamworks</AssemblyName>
     <RootNamespace>Steamworks</RootNamespace>
