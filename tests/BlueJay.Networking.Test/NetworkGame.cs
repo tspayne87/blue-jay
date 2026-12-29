@@ -28,9 +28,14 @@ internal sealed class FakeClock : TimeProvider
 /// </summary>
 internal sealed class NetworkWorld : IDisposable
 {
-  public readonly MemoryNetwork Network = new();
+  public readonly TestNetwork Network;
   public readonly FakeClock Clock = new();
   public readonly List<NetworkGame> Games = new();
+
+  /// <summary>
+  /// Creates a world without games
+  /// </summary>
+  public NetworkWorld(TestNetwork? network = null) => Network = network ?? new TestNetwork();
 
   /// <summary>
   /// Adds a game that is offline
@@ -85,19 +90,31 @@ internal sealed class NetworkWorld : IDisposable
   public (INetworkLink Link, RawEvents Events) Raw()
   {
     var events = new RawEvents();
-    return (new MemoryConnector(Network).Join("room", events)!, events);
+    return (new TestConnector(Network).Join("room", events)!, events);
   }
 
   /// <summary>
-  /// Runs frames of every game, with the network in between
+  /// Runs frames of every game, with the network in between. Stops early when the network says nothing happens anymore
   /// </summary>
   public void Frames(int count = 6)
   {
-    for (var i = 0; i < count; ++i)
+    for (int i = 0, quiet = 0; i < count && quiet < 2; ++i)
     {
       foreach (var game in Games)
         game.Frame();
-      Network.Step();
+      quiet = Network.Step() ? 0 : quiet + 1;
+    }
+  }
+
+  /// <summary>
+  /// Sends something unreliable again until it arrives, but only on a network that loses packets. On any other it has to arrive at once
+  /// </summary>
+  public void AgainWhenLost(Action send, Func<bool> arrived)
+  {
+    for (var i = 0; Network.IsBad && i < 20 && !arrived(); ++i)
+    {
+      send();
+      Frames();
     }
   }
 
@@ -110,7 +127,19 @@ internal sealed class NetworkWorld : IDisposable
         game.Connector.Last?.Events.Failed(SessionReason.Error);
       game.Peer.IsReceiving = false;
     }
+    Network.Dispose();
   }
+}
+
+/// <summary>
+/// The base of tests that can run on every kind of network
+/// </summary>
+public abstract class NetworkTests
+{
+  /// <summary>
+  /// Creates the world for one test
+  /// </summary>
+  private protected virtual NetworkWorld NewWorld() => new();
 }
 
 /// <summary>
@@ -118,12 +147,12 @@ internal sealed class NetworkWorld : IDisposable
 /// </summary>
 internal sealed class NetworkGame
 {
-  public readonly MemoryConnector Connector;
+  public readonly TestConnector Connector;
   public readonly ServiceProvider Root;
 
   public NetworkGame(NetworkWorld world, string name, NetworkOptions options)
   {
-    Connector = new MemoryConnector(world.Network);
+    Connector = new TestConnector(world.Network);
     Root = new ServiceCollection()
       .AddSingleton<IDeltaService>(new DeltaService())
       .AddSingleton<TimeProvider>(world.Clock)
@@ -197,6 +226,8 @@ public abstract class RecordingView : View
     Record<NetworkMessage<Everything>>(provider);
     Record<NetworkMessage<Forgotten>>(provider);
     Record<NetworkErrorEvent>(provider);
+    Record<SessionsFoundEvent>(provider);
+    Record<InviteAcceptedEvent>(provider);
   }
 
   private void Record<T>(IServiceProvider provider) where T : notnull
@@ -212,3 +243,19 @@ public abstract class RecordingView : View
 public class FirstView : RecordingView { }
 
 public class SecondView : RecordingView { }
+
+/// <summary>
+/// Stands in for a session, to send packets no session would
+/// </summary>
+internal sealed class RawEvents : INetworkLinkEvents
+{
+  public readonly List<byte[]> Packets = new();
+  public SessionReason? Ended;
+  public void Started(string address) { }
+  public void Failed(SessionReason reason) => Ended = reason;
+  public void Connected(int connection) { }
+  public void Received(int connection, ReadOnlySpan<byte> data) => Packets.Add(data.ToArray());
+  public bool HasRoom(int connection) => true;
+  public void Disconnected(int connection, SessionReason reason) => Ended = reason;
+  public void Error(Exception exception) { }
+}

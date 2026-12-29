@@ -9,7 +9,7 @@ namespace BlueJay.Networking;
 public static class ServiceCollectionExtensions
 {
   /// <summary>
-  /// Adds <see cref="INetworkPeer"/>. To connect it needs at least one connector, added by that connector's own package. Register the
+  /// Adds <see cref="INetworkPeer"/> and <see cref="INetworkDirectory"/>. To connect they need at least one connector, added by that connector's own package. Register the
   /// game's messages with <see cref="AddNetworkMessage{T}"/>, and add <see cref="Systems.NetworkSystem"/> to each view that uses them
   /// </summary>
   /// <param name="collection">The service collection</param>
@@ -22,7 +22,9 @@ public static class ServiceCollectionExtensions
     return collection
       .AddSingleton(options)
       .AddSingleton<NetworkPeer>()
-      .AddSingleton<INetworkPeer>(provider => provider.GetRequiredService<NetworkPeer>());
+      .AddSingleton<INetworkPeer>(provider => provider.GetRequiredService<NetworkPeer>())
+      .AddSingleton<NetworkDirectory>()
+      .AddSingleton<INetworkDirectory>(provider => provider.GetRequiredService<NetworkDirectory>());
   }
 
   /// <summary>

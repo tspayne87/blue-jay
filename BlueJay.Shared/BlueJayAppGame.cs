@@ -1,5 +1,8 @@
 ﻿using BlueJay.LDtk;
+using BlueJay.Networking;
+using BlueJay.Networking.LiteNetLib;
 using BlueJay.Shared.Games.Breakout;
+using BlueJay.Shared.Games.Zones;
 using BlueJay.Shared.Views;
 using BlueJay.Core;
 using BlueJay.UI;
@@ -56,6 +59,14 @@ namespace BlueJay.Shared
       serviceCollection.AddBlueJaySteam(_steam);
 #endif
 
+      // Add the network, and the game that uses it
+      serviceCollection.AddBlueJayNetworking(new NetworkOptions { GameId = "bluejay-zones", GameVersion = "1" });
+      serviceCollection.AddLiteNetLibNetworking();
+#if STEAM
+      serviceCollection.AddSteamNetworking();
+#endif
+      serviceCollection.AddZones();
+
       // Add Custom scoped items
       serviceCollection.AddScoped<BreakoutGameService>();
     }
@@ -70,8 +81,17 @@ namespace BlueJay.Shared
       var fontTexture = contentManager.Load<ITexture2DContainer>("Bitmap-Font");
       serviceProvider.AddTextureFont("Default", new TextureFont(fontTexture, 3, 24));
 
-      // Add Views
-      serviceProvider.SetStartView<TitleView>();
+      var peer = serviceProvider.GetRequiredService<INetworkPeer>();
+#if STEAM
+      if (_steam.IsReady)
+        peer.PlayerName = _steam.UserName;
+#endif
+
+      // Add Views. An invite that started the game goes straight to its lobby, which also tells if joining did not work
+      if (serviceProvider.GetRequiredService<INetworkDirectory>().LaunchAddress is { } address && peer.Join(address))
+        serviceProvider.SetStartView<LobbyView>();
+      else
+        serviceProvider.SetStartView<TitleView>();
     }
   }
 }

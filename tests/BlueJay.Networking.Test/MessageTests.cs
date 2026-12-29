@@ -7,7 +7,7 @@ namespace BlueJay.Networking.Test;
 /// <summary>
 /// Tests for messages: who gets them, in what order, and in which view
 /// </summary>
-public class MessageTests
+public class MessageTests : NetworkTests
 {
   /// <summary>
   /// Every way to send, from the host and from a client, and who has to get it
@@ -24,7 +24,7 @@ public class MessageTests
   [InlineData("Ann", "Bob", "Bob")]
   public void MessagesReachExactlyWhoTheyAreFor(string from, string to, string expected)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     world.Host();
     world.Join("Ann");
     world.Join("Bob");
@@ -51,7 +51,7 @@ public class MessageTests
   [InlineData("self")]
   public void WithoutASessionEverythingIsHandledHere(string to)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var game = world.Add("Ann");
     Assert.True(game.Peer.IsHost);
     Assert.Same(game.Peer.LocalPlayer, game.Peer.HostPlayer);
@@ -70,7 +70,7 @@ public class MessageTests
   [Fact]
   public void OnlyTheHostCanSendHostOnlyMessages()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -91,7 +91,7 @@ public class MessageTests
   [Fact]
   public void ARequestIsAnsweredByTheHost()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     host.View.OnEvent = evt =>
@@ -112,7 +112,7 @@ public class MessageTests
   [Fact]
   public void EverythingWrittenIsRead()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -124,13 +124,16 @@ public class MessageTests
     world.Frames();
     Assert.Equal(sent, bob.Got<NetworkMessage<Everything>>().Data);
     bob.Got<NetworkMessage<Nothing>>();
+
+    world.AgainWhenLost(() => ann.Say(NetworkMessage.ToEveryone(new Position([1, 2, 3]))),
+      () => bob.View.Events.OfType<NetworkMessage<Position>>().Any());
     Assert.Equal([1, 2, 3], bob.Got<NetworkMessage<Position>>().Data.Bytes);
   }
 
   [Fact]
   public void EveryoneSeesTheHostsOrder()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var watcher = world.Join("Watcher");
     var senders = new[] { host, world.Join("Ann"), world.Join("Bob") };
@@ -152,7 +155,7 @@ public class MessageTests
   [Fact]
   public void TheLastMessagesComeBeforeTheSenderLeaves()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -178,7 +181,7 @@ public class MessageTests
   [InlineData(true)]
   public void SomeoneJoiningLateGetsTheStateBeforeAnyChange(bool joinArrivesFirst)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var total = 10;
@@ -220,7 +223,7 @@ public class MessageTests
   [Fact]
   public void MessagesThatCannotBeSentAreReported()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     world.Join("Ann");
     host.Say(NetworkMessage.ToEveryone(new Position(new byte[NetworkLimits.MaxUnreliableSize]))); // Its length makes it too large
@@ -228,9 +231,12 @@ public class MessageTests
     Assert.Contains("1028", host.Got<NetworkErrorEvent>().Exception.Message);
     Assert.Single(host.View.Events); // Not handled here either, or the games would differ
 
-    host.Say(NetworkMessage.ToEveryone(new Position(new byte[NetworkLimits.MaxUnreliableSize - 4])));
+    var ann = world.Games[1];
+    void Send() => host.Say(NetworkMessage.ToEveryone(new Position(new byte[NetworkLimits.MaxUnreliableSize - 4])));
+    Send();
     world.Frames();
-    Assert.Single(world.Games[1].View.Events.OfType<NetworkMessage<Position>>());
+    world.AgainWhenLost(Send, () => ann.View.Events.OfType<NetworkMessage<Position>>().Any());
+    Assert.Single(ann.View.Events.OfType<NetworkMessage<Position>>());
 
     var bob = world.Add("Bob");
     bob.Peer.Join(new NetworkAddress("memory", "silent"));
@@ -245,7 +251,7 @@ public class MessageTests
   [Fact]
   public void UnregisteredMessagesStayHere()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     host.Say(NetworkMessage.ToEveryone(new Forgotten()));
@@ -257,7 +263,7 @@ public class MessageTests
   [Fact]
   public void AMessageToSomeoneFromAnotherSessionGoesNowhere()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     host.Say(NetworkMessage.To(ann.Peer.LocalPlayer, new Number(1))); // Another game's object
@@ -284,7 +290,7 @@ public class MessageTests
   [Fact]
   public void ReadyIsSeenByEveryone()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -313,7 +319,7 @@ public class MessageTests
   [Fact]
   public void PingIsKnownForDirectConnectionsOnly()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     world.Join("Bob");
@@ -326,7 +332,7 @@ public class MessageTests
   [Fact]
   public void MessagesWaitWhileTheViewChanges()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     ann.View.OnEvent = evt =>
@@ -363,7 +369,7 @@ public class MessageTests
   [Fact]
   public void APausedHostLetsNobodyDown()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -386,10 +392,11 @@ public class MessageTests
   [Fact]
   public void NobodyTimesOutWhileTheAnswerWaits()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Add("Ann");
     ann.Peer.Join(NetworkWorld.Room);
+    world.Network.Step();
     ann.Frame(); // Says hello
     ann.Peer.IsReceiving = false;
     world.Frames();
@@ -404,7 +411,7 @@ public class MessageTests
   [Fact]
   public void MessagesArriveInTheFrameTheyAreHandled()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     host.Say(NetworkMessage.ToEveryone(new Number(1)));
@@ -417,7 +424,7 @@ public class MessageTests
   [Fact]
   public void AListenerThatThrowsLosesNothingElse()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     ann.View.OnEvent = _ => { ann.View.OnEvent = null; throw new InvalidOperationException(); };
@@ -433,7 +440,7 @@ public class MessageTests
   [Fact]
   public void TooMuchWaitingDropsUnreliableMessagesThenThePlayer()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host(maxWaiting: 5000);
     var ann = world.Join("Ann");
     host.Peer.IsReceiving = false;
@@ -455,6 +462,11 @@ public class MessageTests
     world.Frames();
     host.Peer.IsReceiving = true;
     world.Frames();
+    if (world.Network.KeepsWhatHasNoRoom)
+    {
+      Assert.Equal(Enumerable.Range(0, 100).Prepend(7), host.Numbers);
+      return;
+    }
     Assert.Equal(["Host"], host.Names);
     Assert.Equal(SessionReason.Error, ann.Got<PeerEndedEvent>().Reason);
     Assert.Equal(Enumerable.Range(0, host.Numbers.Length - 1).Prepend(7), host.Numbers); // Nothing after the one that was lost
@@ -463,7 +475,7 @@ public class MessageTests
   [Fact]
   public void AClientThatCannotReachTheHostStops()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     ann.Connector.Last!.Full.Add(1);
@@ -482,7 +494,7 @@ public class MessageTests
   [Fact]
   public async Task LinksCanReportFromOtherThreads()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     world.Join("Ann");
     world.Join("Bob");
@@ -516,7 +528,7 @@ public class MessageTests
   [Fact]
   public void ErrorsBecomeEvents()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var error = new Exception("broken");
     host.Connector.Last!.Events.Error(error);

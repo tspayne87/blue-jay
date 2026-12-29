@@ -31,13 +31,15 @@ namespace BlueJay.Shared.Components
     /// <summary>
     /// The last row of buttons, only the desktop app has Steam
     /// </summary>
-    private const string LastRow = @"<Button Style=""ColumnSpan: 2"" @Select=""OnUIComponentClick()"">{{UIComponentTitle}}</Button>
+    private const string LastRow = @"<Button @Select=""OnUIComponentClick()"">{{UIComponentTitle}}</Button>
+  <Button @Select=""OnZonesClick()"">Zones</Button>
   <Button @Select=""OnSteamClick()"">Steam</Button>";
 #else
     /// <summary>
     /// The last row of buttons
     /// </summary>
-    private const string LastRow = @"<Button Style=""ColumnSpan: 3"" @Select=""OnUIComponentClick()"">{{UIComponentTitle}}</Button>";
+    private const string LastRow = @"<Button Style=""ColumnSpan: 2"" @Select=""OnUIComponentClick()"">{{UIComponentTitle}}</Button>
+  <Button @Select=""OnZonesClick()"">Zones</Button>";
 #endif
 
     /// <summary>
@@ -120,6 +122,16 @@ namespace BlueJay.Shared.Components
     public bool OnUIComponentClick()
     {
       _views.SetCurrent<UIComponentView>();
+      return true;
+    }
+
+    /// <summary>
+    /// Callback method that is triggered when the user clicks the element in the component
+    /// </summary>
+    /// <returns>Will return true to continue propegation</returns>
+    public bool OnZonesClick()
+    {
+      _views.SetCurrent<LobbyView>();
       return true;
     }
 

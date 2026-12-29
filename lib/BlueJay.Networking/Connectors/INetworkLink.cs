@@ -57,7 +57,8 @@ public interface INetworkLink : IDisposable
   /// connection is lost too early
   /// </summary>
   /// <param name="address">An address from <see cref="GetAddress"/>, as the old host saw it</param>
-  void MoveTo(string address);
+  /// <returns>Will return the address others need to join the session at that host, which can be the one it already had</returns>
+  string MoveTo(string address);
 
   /// <summary>
   /// Client only: becomes the host, after the connection to the last one is gone. Until this is called others must not be able to

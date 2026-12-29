@@ -7,6 +7,7 @@
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <DefineConstants>$(DefineConstants);REAL_NETWORK</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -27,11 +28,17 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\lib\BlueJay\BlueJay.csproj" />
+    <ProjectReference Include="..\..\lib\BlueJay.Networking\BlueJay.Networking.csproj" />
     <ProjectReference Include="..\..\lib\BlueJay.Networking.Steam\BlueJay.Networking.Steam.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The tests of the core, over the Steam connector and a fake Steam. SteamNetwork.cs takes the place of MemoryNetwork.cs -->
+  <ItemGroup>
+    <Compile Include="..\BlueJay.Networking.Test\**\*.cs" Exclude="..\BlueJay.Networking.Test\MemoryNetwork.cs;..\BlueJay.Networking.Test\bin\**;..\BlueJay.Networking.Test\obj\**" LinkBase="Core" />
   </ItemGroup>
 
 </Project>

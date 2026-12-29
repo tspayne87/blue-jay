@@ -25,7 +25,17 @@ public sealed class SteamSession : ISteamSession, IDisposable
   private readonly ConcurrentQueue<Action> _posted = new ConcurrentQueue<Action>();
 
   /// <summary>
-  /// The queue of the view that is running callbacks, null outside of <see cref="Update"/>
+  /// The most events in <see cref="_held"/>. Only a game that never adds <see cref="Systems.SteamSystem"/> gets there
+  /// </summary>
+  private const int MaxHeld = 256;
+
+  /// <summary>
+  /// Events from callbacks that ran without a view, the next view gets them
+  /// </summary>
+  private readonly Queue<object> _held = new Queue<object>();
+
+  /// <summary>
+  /// The queue of the view that is running callbacks, null when there is none
   /// </summary>
   private IEventQueue? _queue;
 
@@ -55,6 +65,16 @@ public sealed class SteamSession : ISteamSession, IDisposable
 
   /// <inheritdoc />
   public bool IsOverlayActive { get; private set; }
+
+  /// <summary>
+  /// How many times <see cref="Update"/> ran, to see if someone else already did this frame
+  /// </summary>
+  internal int Runs { get; private set; }
+
+  /// <summary>
+  /// The last lobby the player wanted to join from outside the game, 0 once that was handled
+  /// </summary>
+  internal ulong RequestedLobby { get; set; }
 
   /// <summary>
   /// Raised once when a working connection ends, so requests that Steam will never answer can be failed
@@ -116,16 +136,21 @@ public sealed class SteamSession : ISteamSession, IDisposable
     client.SteamClosed += OnSteamClosed;
     client.CallbackFailed += OnCallbackFailed;
     client.EventReceived += OnEventReceived;
+    client.LobbyRequested += OnLobbyRequested;
     Status = SteamStatus.Ready;
   }
 
   /// <summary>
   /// Runs Steam's callbacks and everything posted from other threads
   /// </summary>
-  /// <param name="queue">The event queue of the view that is running, it gets the callbacks as events</param>
-  internal void Update(IEventQueue queue)
+  /// <param name="queue">The event queue of the view that is running, it gets the callbacks as events. Null when a connection needs the
+  /// callbacks and there is no such view, the events then wait for one</param>
+  internal void Update(IEventQueue? queue)
   {
+    ++Runs;
     _queue = queue;
+    while (queue != null && _held.TryDequeue(out var held))
+      queue.DispatchEvent(held);
     try
     {
       if (IsReady)
@@ -156,6 +181,7 @@ public sealed class SteamSession : ISteamSession, IDisposable
       return;
 
     Close("The Steam session was disposed");
+    _held.Clear();
     _client.Stop();
   }
 
@@ -170,6 +196,7 @@ public sealed class SteamSession : ISteamSession, IDisposable
     _client.SteamClosed -= OnSteamClosed;
     _client.CallbackFailed -= OnCallbackFailed;
     _client.EventReceived -= OnEventReceived;
+    _client.LobbyRequested -= OnLobbyRequested;
 
     Status = SteamStatus.Closed;
     StatusMessage = message;
@@ -188,7 +215,7 @@ public sealed class SteamSession : ISteamSession, IDisposable
     if (IsOverlayActive == active)
       return;
     IsOverlayActive = active;
-    _queue?.DispatchEvent(new SteamOverlayEvent(active));
+    Raise(new SteamOverlayEvent(active));
   }
 
   /// <summary>
@@ -199,7 +226,7 @@ public sealed class SteamSession : ISteamSession, IDisposable
     if (IsConnected == connected)
       return;
     IsConnected = connected;
-    _queue?.DispatchEvent(new SteamConnectionEvent(connected));
+    Raise(new SteamConnectionEvent(connected));
   }
 
   /// <summary>
@@ -208,17 +235,33 @@ public sealed class SteamSession : ISteamSession, IDisposable
   private void OnSteamClosed()
   {
     Close("Steam was closed");
-    _queue?.DispatchEvent(new SteamShutdownEvent());
+    Raise(new SteamShutdownEvent());
   }
 
   /// <summary>
   /// Something threw inside a callback, Facepunch would drop it without a word
   /// </summary>
   private void OnCallbackFailed(Exception exception)
-    => _queue?.DispatchEvent(new SteamErrorEvent(exception));
+    => Raise(new SteamErrorEvent(exception));
 
   /// <summary>
   /// A callback the session only passes on, listeners are found by the event's own type
   /// </summary>
-  private void OnEventReceived(object evt) => _queue?.DispatchEvent(evt);
+  private void OnEventReceived(object evt) => Raise(evt);
+
+  /// <summary>
+  /// The player wants to join a lobby. Kept until the network asks, as there may be nothing yet that can join
+  /// </summary>
+  private void OnLobbyRequested(ulong lobby) => RequestedLobby = lobby;
+
+  /// <summary>
+  /// Sends an event to the view that is running, or keeps it for the next one
+  /// </summary>
+  private void Raise(object evt)
+  {
+    if (_queue != null)
+      _queue.DispatchEvent(evt);
+    else if (_held.Count < MaxHeld)
+      _held.Enqueue(evt);
+  }
 }

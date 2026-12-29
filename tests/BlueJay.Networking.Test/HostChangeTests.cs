@@ -7,14 +7,14 @@ namespace BlueJay.Networking.Test;
 /// <summary>
 /// Tests for going on with another host
 /// </summary>
-public class HostChangeTests
+public class HostChangeTests : NetworkTests
 {
   [Theory]
   [InlineData(true)]
   [InlineData(false)]
   public void TheNextPlayerTakesOver(bool vanishes)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -76,10 +76,10 @@ public class HostChangeTests
   public void LeavingLosesNothingAndKeepsTheOrder()
   {
     // Many different timings, with everyone talking all the time
-    for (var seed = 0; seed < 300; ++seed)
+    for (var seed = 0; seed < TestNetwork.Timings; ++seed)
     {
       var random = new Random(seed);
-      using var world = new NetworkWorld();
+      using var world = NewWorld();
       var host = world.Host();
       var stay = new[] { world.Join("Ann"), world.Join("Bob"), world.Join("Cat") };
       var games = stay.Append(host).ToArray();
@@ -133,7 +133,7 @@ public class HostChangeTests
   [Fact]
   public void MessagesAreHeldDuringTheChange()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -168,7 +168,7 @@ public class HostChangeTests
   [Fact]
   public void AMessageTheOldHostNeverTookGoesToTheNewOne()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -184,7 +184,7 @@ public class HostChangeTests
   [Fact]
   public void WhatTheNewHostDecidesReachesThoseWhoComeBackLater()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -214,7 +214,7 @@ public class HostChangeTests
   [InlineData(3)]
   public void ReadyCanChangeDuringTheChange(int frames)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -230,7 +230,7 @@ public class HostChangeTests
   [Fact]
   public void WhenTheNextHostIsGoneTooTheSessionEnds()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -254,7 +254,7 @@ public class HostChangeTests
   [Fact]
   public void OnePlayerCutOffIsNotAHostChange()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -275,7 +275,7 @@ public class HostChangeTests
   [Fact]
   public void TheNextHostCutOffEndsAloneAndAnotherIsNext()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -299,7 +299,7 @@ public class HostChangeTests
   [InlineData(false)]
   public void TheLastPlayerBecomesTheHost(bool vanishes)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     if (vanishes)
@@ -318,7 +318,7 @@ public class HostChangeTests
   [Fact]
   public void NewPlayersGetNewIdsAndTheOldLimits()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host(maxPlayers: 3);
     var ann = world.Join("Ann");
     world.Join("Bob").Peer.Leave();
@@ -354,7 +354,7 @@ public class HostChangeTests
   [InlineData(false)]
   public void TheHostCanChangeAgain(bool vanishes)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var games = new List<NetworkGame> { world.Host(), world.Join("Ann"), world.Join("Bob"), world.Join("Cat") };
     while (games.Count > 1)
     {
@@ -374,7 +374,7 @@ public class HostChangeTests
   [Fact]
   public void AHostWhoLeavesBeforeTheOthersAreBackStillHandsOver()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -395,7 +395,7 @@ public class HostChangeTests
   [Fact]
   public void AStrangerCannotTakeAPlayersPlace()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -422,7 +422,7 @@ public class HostChangeTests
     RawEvents Rejoin(byte[] token)
     {
       var events = new RawEvents();
-      var link = new MemoryConnector(world.Network).Join(ann.Peer.Address!.Value.Value, events)!;
+      var link = new TestConnector(world.Network).Join(ann.Peer.Address!.Value.Value, events)!;
       link.Send(1, new PacketWriter().Start(PacketKind.Rejoin).Number(2).Bytes(token).Flag(false).Packet, Delivery.Reliable);
       world.Frames();
       return events;
@@ -432,7 +432,7 @@ public class HostChangeTests
   [Fact]
   public void TheSessionCanEndWithTheHost()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host(keep: false);
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -448,7 +448,7 @@ public class HostChangeTests
   [Fact]
   public void AFrozenPlayerDoesNotHoldUpTheChange()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -472,12 +472,13 @@ public class HostChangeTests
     Assert.Equal(["Ann", "Cat"], cat.Names);
   }
 
+#if !REAL_NETWORK // Takes away chosen packets
   [Theory]
   [InlineData(0)]
   [InlineData(1)]
   public void SomeoneTheNextHostDoesNotKnowIsNotLetIn(int packetsAnnGets)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -511,10 +512,11 @@ public class HostChangeTests
     Assert.True(fay.Peer.LocalPlayer.Id > 3); // Eve's id is known to Bob
   }
 
+#endif
   [Fact]
   public void OnlySomeoneWhoCanBeReachedIsNext()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Add("Ann");
     ann.Peer.Join(NetworkWorld.Room);
@@ -535,7 +537,7 @@ public class HostChangeTests
   [Fact]
   public void ANextHostThatFailsEndsTheSession()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     ann.Connector.Last!.CanHost = false;
@@ -547,7 +549,7 @@ public class HostChangeTests
   [Fact]
   public void SomeoneWhoMissesTooMuchIsOut()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann", maxWaiting: 2000);
     var bob = world.Join("Bob");
@@ -558,7 +560,8 @@ public class HostChangeTests
     for (var i = 0; i < 400; ++i)
     {
       ann.Say(NetworkMessage.ToEveryone(new Number(i)));
-      world.Frames(1);
+      if (i % 10 == 9)
+        world.Frames(1);
     }
     world.Frames();
     Assert.Equal(["Ann", "Bob"], bob.Names);
@@ -568,7 +571,7 @@ public class HostChangeTests
   [Fact]
   public void TheNewHostCanKickSomeoneWhoIsNotBackYet()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -586,7 +589,7 @@ public class HostChangeTests
   [Fact]
   public void StartingAnotherSessionLetsTheOldOneGoOn()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -602,7 +605,7 @@ public class HostChangeTests
   [Fact]
   public void AHostWhoLeftHearsNothingMoreWhileHandingOver()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -616,7 +619,7 @@ public class HostChangeTests
   [Fact]
   public void AConnectorFailingDuringTheHandoverIsNotTheGamesProblem()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     world.Join("Ann");
     host.Peer.Leave();
@@ -628,7 +631,7 @@ public class HostChangeTests
   [Fact]
   public void ClosingTheGameHandsOver()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -654,7 +657,7 @@ public class HostChangeTests
   [Fact]
   public void TheNameForTheNextSessionSurvivesTheEnd()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host(keep: false);
     var ann = world.Join("Ann");
     ann.Peer.PlayerName = "Anna";

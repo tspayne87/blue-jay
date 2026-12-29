@@ -5,12 +5,12 @@ namespace BlueJay.Networking.Test;
 /// <summary>
 /// Tests for the ways a session, or one player's part in it, ends
 /// </summary>
-public class LeavingTests
+public class LeavingTests : NetworkTests
 {
   [Fact]
   public void EveryoneHearsWhoLeft()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -32,7 +32,7 @@ public class LeavingTests
   [Fact]
   public void TheHostCanEndItForEveryoneAfterTheLastMessage()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host(keep: false);
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -55,7 +55,7 @@ public class LeavingTests
   [Fact]
   public void KickedPlayersGetEarlierMessagesFirst()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -82,7 +82,7 @@ public class LeavingTests
   [Fact]
   public void PlayersCanBeKickedInALoop()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     world.Join("Ann");
     world.Join("Bob");
@@ -94,7 +94,7 @@ public class LeavingTests
   [Fact]
   public void SomeoneWhoIgnoresAGoodbyeIsClosed()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     host.Peer.Kick(host.Player("Ann"));
@@ -110,7 +110,7 @@ public class LeavingTests
   [Fact]
   public void LosingAConnectionHasItsOwnReason()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host(keep: false);
     var ann = world.Join("Ann");
     host.Connector.Last!.Lose(SessionReason.TimedOut);
@@ -123,7 +123,7 @@ public class LeavingTests
   [Fact]
   public void AConnectorThatStopsEndsTheSession()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     host.Connector.Last!.Events.Failed(SessionReason.Unavailable);
     host.Frame();
@@ -134,7 +134,7 @@ public class LeavingTests
   [Fact]
   public void LeavingDropsWhatWasWaiting()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     for (byte i = 1; i <= 3; ++i)
@@ -153,7 +153,7 @@ public class LeavingTests
   [Fact]
   public void NothingFromTheSessionComesAfterLeaving()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     world.Join("Ann");
     host.Peer.SetReady(true);
@@ -166,7 +166,7 @@ public class LeavingTests
   [Fact]
   public void LeavingWhileJoiningStopsIt()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Add("Ann");
     ann.Peer.Join(NetworkWorld.Room);
@@ -181,7 +181,7 @@ public class LeavingTests
   [Fact]
   public void AnotherSessionCanStartRightAfterLeaving()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     ann.Peer.Leave();
@@ -197,7 +197,7 @@ public class LeavingTests
   [Fact]
   public void ClosingTheGameWaitsForTheLastMessages()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     ann.SayNow(NetworkMessage.ToEveryone(new Number(1)));
@@ -222,7 +222,7 @@ public class LeavingTests
   [Fact]
   public void ClosingTheGameDoesNotWaitForever()
   {
-    var world = new NetworkWorld();
+    var world = NewWorld();
     world.Host();
     var ann = world.Join("Ann");
     var clock = System.Diagnostics.Stopwatch.StartNew();

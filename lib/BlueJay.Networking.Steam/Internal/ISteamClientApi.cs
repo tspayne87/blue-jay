@@ -56,6 +56,11 @@ internal interface ISteamClientApi
   event Action<object>? EventReceived;
 
   /// <summary>
+  /// The player accepted an invite to a lobby, or picked a friend in one to join
+  /// </summary>
+  event Action<ulong>? LobbyRequested;
+
+  /// <summary>
   /// Asks Steam to start the game again when it was not started by Steam
   /// </summary>
   /// <param name="appId">The game's app id</param>

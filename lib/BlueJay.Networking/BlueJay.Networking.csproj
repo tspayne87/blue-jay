@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="BlueJay.Networking.Test" />
+    <InternalsVisibleTo Include="BlueJay.Networking.LiteNetLib.Test" />
+    <InternalsVisibleTo Include="BlueJay.Networking.Steam.Test" />
   </ItemGroup>
 
   <ItemGroup>

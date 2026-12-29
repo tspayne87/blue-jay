@@ -1,5 +1,5 @@
 # BlueJay Networking Steam
-Connects a game to Steam: Steam features as services, Steam callbacks as events. It is built on `BlueJay.Steam.Facepunch`. It has the session, the system that runs callbacks, the request helper, stats and achievements, friends with the overlay, leaderboards, and cloud saves. Lobbies, networking, Steam Input, Workshop and purchases are not wrapped; a game can use the `Steamworks` classes for those directly.
+Connects a game to Steam: Steam features as services, Steam callbacks as events. It is built on `BlueJay.Steam.Facepunch`. It has the session, the system that runs callbacks, the request helper, stats and achievements, friends with the overlay, leaderboards, cloud saves, and the Steam connector of `BlueJay.Networking` with lobbies and invites, which is described in `BlueJay.Networking.md`. Steam Input, Workshop and purchases are not wrapped; a game can use the `Steamworks` classes for those directly.
 
 ## Using it
 - **Program.cs** starts Steam before the game: `using var steam = SteamSession.Start(new SteamOptions { AppId = 480 });`. Exit when `Status` is `RestartRequired`. Create the game after it, so the game is disposed first and Steam last.
@@ -17,6 +17,7 @@ Connects a game to Steam: Steam features as services, Steam callbacks as events.
 ## Events
 `SteamOverlayEvent`, `SteamConnectionEvent`, `SteamShutdownEvent` and `SteamErrorEvent`. Overlay and connection are only sent when they change.
 - `SteamSystem` gives the session its view's queue while callbacks run, so callbacks go to the view that is current. Hidden views get no copies; read the session's values when a view is shown.
+- A network connection also runs callbacks in frames where no `SteamSystem` did. Events from those wait for the next view that has one.
 - Callbacks only queue events. Listeners run in the next frame, where their exceptions are not swallowed by Facepunch.
 - `SteamErrorEvent` carries exceptions Facepunch would otherwise drop.
 
@@ -36,7 +37,7 @@ Inject `ISteamFriends`. It is scoped: each view has its own, holding the avatars
 - **Avatars:** `RequestAvatar` is answered by `SteamAvatarLoadedEvent`. The texture is made on the game thread with alpha multiplied in, like content textures, and kept for the view. Asking again does not load it again. A failed one can be asked for again.
 - **Ownership:** avatars are disposed with the view, so do not dispose them or hand them to another view. Closing Steam does not remove loaded ones.
 - **Overlay:** the `Open` methods return false when the overlay is not available, which includes about the first second after starting. Opening shows up as `SteamOverlayEvent`; pause the game on that, as the player can open it at any time. `IsOverlayAvailable` is about being able to open it, `ISteamSession.IsOverlayActive` about it being open. Facepunch names the first one `IsOverlayOpened`, which is misleading: it is true before anything was opened.
-- **Joining:** set the rich presence key "connect" to let friends join. `SteamJoinRequestedEvent` brings a friend's value when the player joins from the friends list. It comes from another computer, so check it. If the game is not running, Steam puts the value on the command line instead. Lobby invites are not covered.
+- **Joining:** set the rich presence key "connect" to let friends join. `SteamJoinRequestedEvent` brings a friend's value when the player joins from the friends list. It comes from another computer, so check it. If the game is not running, Steam puts the value on the command line instead. Lobby invites are separate and handled by the network, see `INetworkDirectory`.
 
 ## Leaderboards
 Inject `ISteamLeaderboards`, scoped like `ISteamFriends`. Every call is a request answered by an event.
@@ -68,10 +69,10 @@ Feature services make their requests through `SteamRequests` (internal, one per 
 - Without Steam, `Run` returns false and calls nothing.
 
 ## Testing
-Facepunch's classes are static, so they are only used through internal interfaces (`ISteamClientApi`, `ISteamStatsApi`, `ISteamFriendsApi`, `ISteamLeaderboardsApi`, `ISteamCloudApi`), which the tests replace with fakes. New feature services should do the same. The fakes do not cover Facepunch itself: check new features once with the Steam client open.
+Facepunch's classes are static, so they are only used through internal interfaces (`ISteamClientApi`, `ISteamStatsApi`, `ISteamFriendsApi`, `ISteamLeaderboardsApi`, `ISteamCloudApi`, `ISteamLobbyApi`, `ISteamSocketsApi`), which the tests replace with fakes. New feature services should do the same. The fakes do not cover Facepunch itself: check new features once with the Steam client open.
 
 ## Sample
-`SteamView` in `BlueJay.Shared` uses every service, reached from the title screen. The shared code is also for the Android and iOS apps, which have no Steam, so its Steam parts are behind the `STEAM` constant that only `BlueJay.App` sets. It runs as Valve's test game, app 480. Its save button leaves a small file in the player's cloud space of that game.
+`SteamView` in `BlueJay.Shared` uses every service, reached from the title screen. The shared code is also for the Android and iOS apps, which have no Steam, so its Steam parts are behind the `STEAM` constant that only `BlueJay.App` sets. It runs as Valve's test game, app 480. The zones sample uses the same constant for playing over Steam. The save button of `SteamView` leaves a small file in the player's cloud space of that game.
 
 ## Rules
 - Use everything from the game thread.

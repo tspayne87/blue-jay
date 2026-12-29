@@ -70,6 +70,11 @@ internal sealed partial class NetworkSession : ILeaving
   private string _nextAddress = string.Empty;
 
   /// <summary>
+  /// Client only: what others need to join at the host this is moving to, without the connector's name
+  /// </summary>
+  private string _movedAddress = string.Empty;
+
+  /// <summary>
   /// Host only: if the game left and this only goes on to hand over
   /// </summary>
   private bool _isHandingOver;
@@ -233,7 +238,7 @@ internal sealed partial class NetworkSession : ILeaving
     if (_nextHost == LocalPlayer)
       _link!.TakeOver(_hostOptions);
     else
-      _link!.MoveTo(_nextAddress);
+      _movedAddress = _link!.MoveTo(_nextAddress);
   }
 
   /// <summary>
@@ -244,7 +249,7 @@ internal sealed partial class NetworkSession : ILeaving
     _stuck.Clear();
     _inbox!.Forget(_hostConnection);
     _hostConnection = 0;
-    _link!.MoveTo(_nextAddress);
+    _movedAddress = _link!.MoveTo(_nextAddress);
   }
 
   /// <summary>
@@ -268,7 +273,7 @@ internal sealed partial class NetworkSession : ILeaving
     _isMoving = false;
     _nextHost = null; // Not known yet who is next
     _tokens.Clear();
-    Address = new NetworkAddress(_connector, _nextAddress);
+    Address = new NetworkAddress(_connector, _movedAddress);
     State = NetworkState.Joined;
 
     Raise(new PlayerLeftEvent(old, LeftReason));

@@ -25,6 +25,11 @@ public sealed class HostOptions
   public bool KeepWhenHostLeaves { get; init; } = true;
 
   /// <summary>
+  /// Who can find the session, friends by default. Direct connections ignore it, as they are never shown to anyone
+  /// </summary>
+  public SessionVisibility Visibility { get; init; }
+
+  /// <summary>
   /// The connector to use, by <see cref="Connectors.INetworkConnector.Name"/>. When null the first available one is used, in the
   /// order they were registered
   /// </summary>

@@ -3,9 +3,11 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <PackageId>BlueJay.Networking.Steam</PackageId>
-    <Description>Steam for BlueJay games: Steam features as injectable services and Steam callbacks as events.</Description>
+    <Description>Steam for BlueJay games: Steam features as injectable services, Steam callbacks as events, and multiplayer over Steam.</Description>
     <!-- Lets the game's runtime reach BlueJay.Steam.Facepunch, which is compiled per platform -->
     <IsRidAgnostic>false</IsRidAgnostic>
+    <!-- To hand over messages without copying them once more -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,6 +21,7 @@
     <ProjectReference Include="..\BlueJay.Component.System\BlueJay.Component.System.csproj" />
     <ProjectReference Include="..\BlueJay.Core\BlueJay.Core.csproj" />
     <ProjectReference Include="..\BlueJay.Events\BlueJay.Events.csproj" />
+    <ProjectReference Include="..\BlueJay.Networking\BlueJay.Networking.csproj" />
     <ProjectReference Include="..\BlueJay.Steam.Facepunch\BlueJay.Steam.Facepunch.csproj" />
   </ItemGroup>
 

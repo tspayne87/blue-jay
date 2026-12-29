@@ -49,7 +49,9 @@ const config = {
             { text: 'Addons', link: '/guide/addons' },
             { text: 'Systems', link: '/guide/systems' },
             { text: 'Entities', link: '/guide/entities' },
-            { text: 'Queries', link: '/guide/queries' }
+            { text: 'Queries', link: '/guide/queries' },
+            { text: 'Multiplayer', link: '/guide/networking' },
+            { text: 'Moving to Networking', link: '/guide/moving-to-networking' }
           ]
         }
       ],
@@ -115,6 +117,18 @@ const config = {
           ]
         },
         {
+          text: 'BlueJay.Networking',
+          children: [
+            { text: 'Introduction', link: '/api/networking/introduction' },
+            { text: 'Messages', link: '/api/networking/messages' },
+            { text: 'Peer', link: '/api/networking/peer' },
+            { text: 'Changing Hosts', link: '/api/networking/changing-hosts' },
+            { text: 'Directory', link: '/api/networking/directory' },
+            { text: 'Events', link: '/api/networking/events' },
+            { text: 'Direct Connections', link: '/api/networking/direct' }
+          ]
+        },
+        {
           text: 'BlueJay.Networking.Steam',
           children: [
             { text: 'Introduction', link: '/api/steam/introduction' },
@@ -123,6 +137,7 @@ const config = {
             { text: 'Friends', link: '/api/steam/friends' },
             { text: 'Leaderboards', link: '/api/steam/leaderboards' },
             { text: 'Cloud', link: '/api/steam/cloud' },
+            { text: 'Multiplayer', link: '/api/steam/networking' },
             { text: 'Events', link: '/api/steam/events' }
           ]
         }

@@ -7,17 +7,17 @@ namespace BlueJay.Networking.Test;
 /// <summary>
 /// Tests for starting and joining sessions, and every way that is refused
 /// </summary>
-public class JoiningTests
+public class JoiningTests : NetworkTests
 {
   [Fact]
   public void HostingPutsTheHostInTheSession()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var game = world.Add("Ann");
     Assert.True(game.Peer.Host(new HostOptions { Name = "room" }));
     Assert.Equal(NetworkState.Starting, game.Peer.State);
     Assert.Null(game.Peer.Address);
-    game.Frame();
+    world.Frames();
 
     Assert.Same(game.Peer.LocalPlayer, game.Got<PeerStartedEvent>().Player);
     Assert.Equal(NetworkWorld.Room, game.Peer.Address);
@@ -30,7 +30,7 @@ public class JoiningTests
   [Fact]
   public void EveryoneSeesTheSamePlayers()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Add("Bob");
@@ -57,7 +57,7 @@ public class JoiningTests
   [InlineData("game", "2", SessionReason.WrongVersion)]
   public void AnotherGameOrVersionIsRefused(string gameId, string version, SessionReason reason)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var game = world.Add("Ann", gameId, version);
     game.Peer.Join(NetworkWorld.Room);
@@ -73,7 +73,7 @@ public class JoiningTests
   [Fact]
   public void AFullSessionRefusesUntilSomeoneLeaves()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     world.Host(maxPlayers: 2);
     var ann = world.Join("Ann");
     var bob = world.Add("Bob");
@@ -92,7 +92,7 @@ public class JoiningTests
   [Fact]
   public void TheHostCanStopOthersFromJoining()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     Assert.False(ann.Peer.SetJoinable(false));
@@ -109,17 +109,17 @@ public class JoiningTests
   [Fact]
   public void NothingAtTheAddressFails()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var game = world.Add("Ann");
     Assert.True(game.Peer.Join(new NetworkAddress("memory", "nowhere")));
-    game.Frame();
+    world.Frames();
     Assert.Equal(SessionReason.NotFound, game.Got<PeerFailedEvent>().Reason);
   }
 
   [Fact]
   public void AHostThatNeverAnswersTimesOut()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var game = world.Add("Ann");
     game.Peer.Join(new NetworkAddress("memory", "silent"));
     world.Clock.Advance(19);
@@ -134,7 +134,7 @@ public class JoiningTests
   [Fact]
   public void CallsThatCannotStartReturnFalseWithoutEvents()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var game = world.Add("Ann");
     Assert.False(game.Peer.Join(new NetworkAddress("memory", "nonsense")));
     Assert.False(game.Peer.Join(new NetworkAddress("steam", "1")));
@@ -155,10 +155,10 @@ public class JoiningTests
   [Fact]
   public void HostingUsesTheFirstAvailableConnectorOrTheNamedOne()
   {
-    var network = new MemoryNetwork();
-    var first = new MemoryConnector(network, "first") { IsAvailable = false };
-    var second = new MemoryConnector(network, "second");
-    var third = new MemoryConnector(network, "third");
+    var network = new TestNetwork();
+    var first = new TestConnector(network, "first") { IsAvailable = false };
+    var second = new TestConnector(network, "second");
+    var third = new TestConnector(network, "third");
     var options = new NetworkOptions { GameId = "game" };
     using (var session = new NetworkPeer(options, [first, second, third], [], new FakeClock()))
     {
@@ -175,7 +175,7 @@ public class JoiningTests
   [Fact]
   public void NamesAreCleaned()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     world.Join("  An\nn\0 ");
     Assert.Contains("Ann", host.Names);
@@ -188,7 +188,7 @@ public class JoiningTests
   [Fact]
   public void AConnectionThatSaysNothingIsClosed()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     world.Host();
     var (_, events) = world.Raw();
     world.Frames();
@@ -203,7 +203,7 @@ public class JoiningTests
   [Fact]
   public void OnlyAFewConnectionsMayWait()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     world.Host();
     var raw = Enumerable.Range(0, 10).Select(_ => world.Raw().Events).ToArray();
     world.Frames();
@@ -214,7 +214,7 @@ public class JoiningTests
   [Fact]
   public void AnotherProtocolVersionIsTold()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     world.Host();
     var (link, events) = world.Raw();
     link.Send(1, [(byte)PacketKind.Hello, .. "BJNT"u8, 99, 1, 2, 3], Delivery.Reliable);

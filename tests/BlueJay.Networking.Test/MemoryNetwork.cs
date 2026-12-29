@@ -6,34 +6,53 @@ namespace BlueJay.Networking.Test;
 /// A network inside one process. Everything sent arrives with the next <see cref="Step"/>, and like on a real network closing a
 /// connection loses what is still on its way
 /// </summary>
-internal sealed class MemoryNetwork
+internal sealed class TestNetwork : IDisposable
 {
-  public readonly Dictionary<string, MemoryLink> Hosts = new();
-  public readonly List<MemoryLink> Links = new();
+  public readonly Dictionary<string, TestLink> Hosts = new();
+  public readonly List<TestLink> Links = new();
+
+  /// <summary>
+  /// How many timings to try in tests with random ones
+  /// </summary>
+  public const int Timings = 300;
+
+  /// <summary>
+  /// If what a player sent waits outside when there is no room, instead of ending the connection
+  /// </summary>
+  public readonly bool KeepsWhatHasNoRoom = false;
+
+  /// <summary>
+  /// If packets get lost, late and out of order
+  /// </summary>
+  public readonly bool IsBad = false;
 
   /// <summary>
   /// Delivers what is on its way
   /// </summary>
-  public void Step()
+  /// <returns>Will return true, as here only the number of steps says how long to go on</returns>
+  public bool Step()
   {
     foreach (var end in Links.SelectMany(x => x.Ends.Values).ToArray())
       for (var count = end.OnItsWay.Count; count > 0 && end.OnItsWay.TryDequeue(out var deliver); --count)
         deliver();
+    return true;
   }
+
+  public void Dispose() { }
 }
 
 /// <summary>
-/// Reaches the hosts of one <see cref="MemoryNetwork"/>
+/// Reaches the hosts of one <see cref="TestNetwork"/>
 /// </summary>
-internal sealed class MemoryConnector(MemoryNetwork network, string name = "memory") : INetworkConnector
+internal sealed class TestConnector(TestNetwork network, string name = "memory") : INetworkConnector
 {
   public string Name => name;
   public bool IsAvailable { get; set; } = true;
-  public MemoryLink? Last;
+  public TestLink? Last;
 
   public INetworkLink? Host(HostOptions options, INetworkLinkEvents events)
   {
-    Last = new MemoryLink(network, events);
+    Last = new TestLink(network, events);
     if (!network.Hosts.TryAdd(options.Name, Last))
       events.Failed(SessionReason.Error);
     else
@@ -45,7 +64,7 @@ internal sealed class MemoryConnector(MemoryNetwork network, string name = "memo
   {
     if (address == "nonsense")
       return null;
-    Last = new MemoryLink(network, events);
+    Last = new TestLink(network, events);
     if (address == "silent")
       return Last;
     if (!network.Hosts.TryGetValue(address, out var host))
@@ -59,11 +78,11 @@ internal sealed class MemoryConnector(MemoryNetwork network, string name = "memo
 /// <summary>
 /// One side of a connection
 /// </summary>
-internal sealed class MemoryEnd
+internal sealed class TestEnd
 {
-  public required MemoryLink Link;
+  public required TestLink Link;
   public required int Id;
-  public MemoryEnd Other = null!;
+  public TestEnd Other = null!;
   public bool Open = true;
 
   /// <summary>
@@ -73,13 +92,13 @@ internal sealed class MemoryEnd
 }
 
 /// <summary>
-/// The connections of one session on a <see cref="MemoryNetwork"/>
+/// The connections of one session on a <see cref="TestNetwork"/>
 /// </summary>
-internal sealed class MemoryLink : INetworkLink
+internal sealed class TestLink : INetworkLink
 {
-  private readonly MemoryNetwork _network;
+  private readonly TestNetwork _network;
   public readonly INetworkLinkEvents Events;
-  public readonly Dictionary<int, MemoryEnd> Ends = new();
+  public readonly Dictionary<int, TestEnd> Ends = new();
   public readonly HashSet<int> Full = new();
   public bool? Joinable;
   public bool Disposed;
@@ -93,14 +112,14 @@ internal sealed class MemoryLink : INetworkLink
   /// </summary>
   public string Address => $"link {_network.Links.IndexOf(this)}";
 
-  public MemoryLink(MemoryNetwork network, INetworkLinkEvents events)
+  public TestLink(TestNetwork network, INetworkLinkEvents events)
   {
     _network = network;
     Events = events;
     network.Links.Add(this);
   }
 
-  public void Connect(MemoryLink host)
+  public void Connect(TestLink host)
   {
     var here = Add();
     var there = host.Add();
@@ -128,10 +147,10 @@ internal sealed class MemoryLink : INetworkLink
     return other.CanHost ? other.Address : null;
   }
 
-  public void MoveTo(string address)
+  public string MoveTo(string address)
   {
     Assert.DoesNotContain(Ends.Values, x => x.Open);
-    MovingTo = address;
+    return MovingTo = address;
   }
 
   public void TakeOver(HostOptions options)
@@ -218,26 +237,10 @@ internal sealed class MemoryLink : INetworkLink
       _network.Hosts.Remove(name);
   }
 
-  private MemoryEnd Add()
+  private TestEnd Add()
   {
-    var end = new MemoryEnd { Link = this, Id = Ends.Count + 1 };
+    var end = new TestEnd { Link = this, Id = Ends.Count + 1 };
     Ends.Add(end.Id, end);
     return end;
   }
-}
-
-/// <summary>
-/// Stands in for a session, to send packets no session would
-/// </summary>
-internal sealed class RawEvents : INetworkLinkEvents
-{
-  public readonly List<byte[]> Packets = new();
-  public SessionReason? Ended;
-  public void Started(string address) { }
-  public void Failed(SessionReason reason) => Ended = reason;
-  public void Connected(int connection) { }
-  public void Received(int connection, ReadOnlySpan<byte> data) => Packets.Add(data.ToArray());
-  public bool HasRoom(int connection) => true;
-  public void Disconnected(int connection, SessionReason reason) => Ended = reason;
-  public void Error(Exception exception) { }
 }

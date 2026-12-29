@@ -58,6 +58,8 @@ on in released builds only
 | [ISteamLeaderboards](/api/steam/leaderboards) | Finding leaderboards, uploading and downloading scores |
 | [ISteamCloud](/api/steam/cloud) | Saves in the Steam Cloud |
 
+Playing with others over Steam is on [its own page](/api/steam/networking).
+
 ## Without Steam
 A game keeps running when Steam is not. Reading gives empty values, everything that does something returns false, and
 nothing throws. Check *IsReady* on the session if you want to tell the player.

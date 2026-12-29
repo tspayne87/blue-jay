@@ -25,6 +25,9 @@ internal sealed class FacepunchSteamClientApi : ISteamClientApi
   public event Action<object>? EventReceived;
 
   /// <inheritdoc />
+  public event Action<ulong>? LobbyRequested;
+
+  /// <inheritdoc />
   public bool IsRunning => SteamClient.IsValid;
 
   /// <inheritdoc />
@@ -58,6 +61,7 @@ internal sealed class FacepunchSteamClientApi : ISteamClientApi
     SteamUserStats.OnAchievementProgress += OnAchievementStored;
     SteamFriends.OnPersonaStateChange += OnFriendChanged;
     SteamFriends.OnGameRichPresenceJoinRequested += OnJoinRequested;
+    SteamFriends.OnGameLobbyJoinRequested += OnLobbyRequested;
   }
 
   /// <inheritdoc />
@@ -85,6 +89,7 @@ internal sealed class FacepunchSteamClientApi : ISteamClientApi
     SteamUserStats.OnAchievementProgress -= OnAchievementStored;
     SteamFriends.OnPersonaStateChange -= OnFriendChanged;
     SteamFriends.OnGameRichPresenceJoinRequested -= OnJoinRequested;
+    SteamFriends.OnGameLobbyJoinRequested -= OnLobbyRequested;
   }
 
   private void OnOverlay(bool active) => OverlayChanged?.Invoke(active);
@@ -106,6 +111,8 @@ internal sealed class FacepunchSteamClientApi : ISteamClientApi
 
   private void OnJoinRequested(Friend friend, string connect)
     => EventReceived?.Invoke(new SteamJoinRequestedEvent(new SteamUserId(friend.Id), connect));
+
+  private void OnLobbyRequested(Lobby lobby, SteamId friend) => LobbyRequested?.Invoke(lobby.Id);
 
   private void OnShutdown()
   {

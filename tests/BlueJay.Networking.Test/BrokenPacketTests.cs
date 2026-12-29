@@ -7,14 +7,16 @@ namespace BlueJay.Networking.Test;
 /// <summary>
 /// Tests for packets a session would never send. They may cost the sender their connection, and nobody else anything
 /// </summary>
-public class BrokenPacketTests
+public class BrokenPacketTests : NetworkTests
 {
   private static byte[] Hello(string name = "Eve") => new PacketWriter().Start(PacketKind.Hello)
     .Bytes("BJNT"u8).Byte(1).Text("game").Text("1").Text(name).Packet.ToArray();
 
   public static TheoryData<byte[]> BadFirstPackets => new()
   {
+#if !REAL_NETWORK // LiteNetLib does not deliver these
     Array.Empty<byte>(),
+#endif
     new byte[] { 0 },
     new byte[] { (byte)PacketKind.Hello },
     new byte[] { (byte)PacketKind.ToHost, 1, 0, 1, 0, 0, 0 },
@@ -29,7 +31,7 @@ public class BrokenPacketTests
   [MemberData(nameof(BadFirstPackets))]
   public void ABadHelloClosesTheConnection(byte[] packet)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var (link, events) = world.Raw();
     link.Send(1, packet, Delivery.Reliable);
@@ -41,7 +43,9 @@ public class BrokenPacketTests
 
   public static TheoryData<byte[]> BadClientPackets => new()
   {
+#if !REAL_NETWORK // LiteNetLib does not deliver these
     Array.Empty<byte>(),
+#endif
     Hello(),
     new byte[] { 77 },
     new byte[] { (byte)PacketKind.ToHost },
@@ -62,7 +66,7 @@ public class BrokenPacketTests
   [MemberData(nameof(BadClientPackets))]
   public void ABadPacketRemovesOnlyItsSender(byte[] packet)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var (link, events) = world.Raw();
@@ -98,7 +102,7 @@ public class BrokenPacketTests
   [MemberData(nameof(BadMessages))]
   public void ABadMessageIsReportedAndGoesNoFurther(byte[] message)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -117,7 +121,7 @@ public class BrokenPacketTests
   [Fact]
   public void AHostOnlyMessageIsNotPassedOnToOnePlayer()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -131,7 +135,7 @@ public class BrokenPacketTests
   [Fact]
   public void AMessageToSomeoneWhoLeftIsNoMistake()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     var bob = world.Join("Bob");
@@ -145,7 +149,7 @@ public class BrokenPacketTests
   [Fact]
   public void AFloodBeforeTheHelloIsCutOff()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     world.Host();
     var (link, events) = world.Raw();
     for (var i = 0; i < 100; ++i)
@@ -159,7 +163,7 @@ public class BrokenPacketTests
   [Fact]
   public void AClientThatCannotKeepUpIsRemovedWhenItMissesSomething()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     world.Join("Ann");
     var bob = world.Join("Bob");
@@ -177,7 +181,9 @@ public class BrokenPacketTests
   /// </summary>
   public static TheoryData<byte[]> BadHostPackets => new()
   {
+#if !REAL_NETWORK // LiteNetLib does not deliver these
     Array.Empty<byte>(),
+#endif
     new byte[] { (byte)PacketKind.Message },
     new byte[] { (byte)PacketKind.Message, 0, 0, 1 },
     new byte[] { (byte)PacketKind.Message, 9, 0, 1, 0, 1, 0, 0, 0 }, // Reliable, so the sender has to be known
@@ -197,7 +203,7 @@ public class BrokenPacketTests
   [MemberData(nameof(BadHostPackets))]
   public void ABadPacketFromTheHostEndsTheSession(byte[] packet)
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Join("Ann");
     host.Connector.Last!.Send(1, packet, Delivery.Reliable);
@@ -212,11 +218,13 @@ public class BrokenPacketTests
     // The local id is 1 and the host's is 0. Without the host, without us, and the same id twice
     foreach (var ids in new[] { new[] { 1, 2 }, new[] { 0, 2 }, new[] { 0, 1, 1 } })
     {
-      using var world = new NetworkWorld();
+      using var world = NewWorld();
       var events = new RawEvents();
-      var link = new MemoryConnector(world.Network).Host(new HostOptions { Name = "room" }, events)!;
+      var link = new TestConnector(world.Network).Host(new HostOptions { Name = "room" }, events)!;
+      world.Network.Step();
       var ann = world.Add("Ann");
       ann.Peer.Join(NetworkWorld.Room);
+      world.Network.Step();
       var writer = new PacketWriter().Start(PacketKind.Welcome).Number(1).Number(0).Number(ids.Length);
       foreach (var id in ids)
         writer.Number(id).Byte(0).Text("x");
@@ -229,10 +237,11 @@ public class BrokenPacketTests
   [Fact]
   public void UnreliableMessagesCanOvertakeTheWelcome()
   {
-    using var world = new NetworkWorld();
+    using var world = NewWorld();
     var host = world.Host();
     var ann = world.Add("Ann");
     ann.Peer.Join(NetworkWorld.Room);
+    world.Network.Step();
     host.Connector.Last!.Send(1, [(byte)PacketKind.Message | 0x80, 0, 0, 3, 0, 0, 0, 0, 0], Delivery.Unreliable);
     world.Frames();
     Assert.Equal(NetworkState.Joined, ann.Peer.State);
@@ -246,9 +255,9 @@ public class BrokenPacketTests
   public void RandomPacketsNeverThrow()
   {
     var random = new Random(1234);
-    for (var round = 0; round < 300; ++round)
+    for (var round = 0; round < TestNetwork.Timings; ++round)
     {
-      using var world = new NetworkWorld();
+      using var world = NewWorld();
       var host = world.Host();
       var ann = world.Join("Ann");
       var toHost = random.Next(2) == 0;

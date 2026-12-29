@@ -19,6 +19,11 @@ public class NetworkSystem : IUpdateSystem
   private readonly NetworkPeer _peer;
 
   /// <summary>
+  /// The searches for sessions
+  /// </summary>
+  private readonly NetworkDirectory _directory;
+
+  /// <summary>
   /// The view's event queue
   /// </summary>
   private readonly IEventQueue _queue;
@@ -27,14 +32,21 @@ public class NetworkSystem : IUpdateSystem
   /// Constructor to inject the network and the queue it is connected to
   /// </summary>
   /// <param name="peer">This player's side of the network</param>
+  /// <param name="directory">The searches for sessions</param>
   /// <param name="queue">The view's event queue</param>
-  public NetworkSystem(NetworkPeer peer, IEventQueue queue)
+  public NetworkSystem(NetworkPeer peer, NetworkDirectory directory, IEventQueue queue)
   {
     _peer = peer;
+    _directory = directory;
     _queue = queue;
     peer.Listen(queue);
   }
 
   /// <inheritdoc />
-  public void OnUpdate() => _peer.Update(_queue);
+  public void OnUpdate()
+  {
+    _peer.Update(_queue);
+    if (_peer.IsReceiving)
+      _directory.Update(_queue);
+  }
 }
