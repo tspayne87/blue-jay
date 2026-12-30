@@ -166,6 +166,29 @@ public class HostChangeTests : NetworkTests
   }
 
   [Fact]
+  public void AClientDoesNotHoldMoreThanItsLimitWhileTheHostChanges()
+  {
+    using var world = NewWorld();
+    var host = world.Host();
+    var ann = world.Join("Ann");
+    var bob = world.Join("Bob", maxWaiting: 20_000);
+    world.Vanish(host);
+    ann.Frame();
+    bob.Frame();
+    Assert.Equal(NetworkState.ChangingHost, bob.Peer.State);
+
+    // Far more than fits. Each message is about 1.8 KB, and Bob keeps at most 20 KB of them
+    for (var i = 0; i < 30; ++i)
+      bob.SayNow(NetworkMessage.ToHost(new Everything(true, 1, 2, 3, 4, 5, 6f, 7d, new string('x', 1800), "", default, default)));
+    world.Frames(12);
+
+    Assert.Equal(NetworkState.Hosting, ann.Peer.State);
+    Assert.Equal(NetworkState.Joined, bob.Peer.State); // Not dropped
+    // The rest were let go rather than piling up, so the new host is not flooded
+    Assert.InRange(ann.View.Events.OfType<NetworkMessage<Everything>>().Count(), 1, 20);
+  }
+
+  [Fact]
   public void AMessageTheOldHostNeverTookGoesToTheNewOne()
   {
     using var world = NewWorld();

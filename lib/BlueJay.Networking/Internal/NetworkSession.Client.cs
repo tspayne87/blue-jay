@@ -95,7 +95,7 @@ internal sealed partial class NetworkSession
     {
       case PacketKind.PlayerJoined:
         var joined = new NetworkPlayer(reader.Number(), CleanName(reader.Text()), false, false);
-        if (!reader.IsComplete || FindPlayer(joined.Id) != null || _players.Length >= NetworkLimits.MaxPlayers)
+        if (!reader.IsComplete || FindPlayer(joined.Id) != null || _players.Length >= _hostOptions.MaxPlayers)
           return false;
         _players = [.. _players, joined];
         _nextId = IdAfter(joined.Id);
@@ -176,11 +176,12 @@ internal sealed partial class NetworkSession
     var hostId = reader.Number();
     var nextId = reader.Number();
     var token = reader.Bytes(TokenSize).ToArray();
-    var maxPlayers = reader.Number();
+    var maxPlayers = Math.Clamp(reader.Number(), 1, NetworkLimits.MaxPlayers);
     var joinable = reader.Byte() == 1;
     var name = CleanText(reader.Text(), MaxTextLength);
     var count = reader.Number();
-    if (reader.IsBroken || count > NetworkLimits.MaxPlayers)
+    // The host cannot name more players than the session holds, so a bad one cannot fill this computer's memory
+    if (reader.IsBroken || count > maxPlayers)
       return false;
 
     var players = new NetworkPlayer[count];
@@ -199,7 +200,7 @@ internal sealed partial class NetworkSession
     _token = token;
     _nextId = nextId;
     IsJoinable = joinable;
-    _hostOptions = new HostOptions { Name = name, MaxPlayers = Math.Clamp(maxPlayers, 1, NetworkLimits.MaxPlayers) };
+    _hostOptions = new HostOptions { Name = name, MaxPlayers = maxPlayers };
     if (_isMoving)
       OnMoved(players);
     else
@@ -229,7 +230,11 @@ internal sealed partial class NetworkSession
       _ => StartMessage(PacketKind.ToPlayer, delivery).Number(player!.Id)
     };
     var sent = State == NetworkState.Joined && Send(_hostConnection, packet.Number(id).Bytes(data).Packet, delivery);
-    if (!sent && delivery == Delivery.Reliable)
+    // Checked before adding, so a message of any size fits when there is room. Bounds what piles up while the host changes
+    if (!sent && delivery == Delivery.Reliable && _heldBytes < _options.MaxWaitingBytes)
+    {
       _held.Add(new HeldMessage(receiver, player, id, data.ToArray()));
+      _heldBytes += data.Length + RequestOverhead;
+    }
   }
 }

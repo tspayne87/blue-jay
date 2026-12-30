@@ -55,6 +55,11 @@ internal sealed partial class NetworkSession : ILeaving
   private readonly List<HeldMessage> _held = new();
 
   /// <summary>
+  /// Client only: the bytes in <see cref="_held"/>, to bound what piles up while the host changes
+  /// </summary>
+  private long _heldBytes;
+
+  /// <summary>
   /// Host only: clients that did not settle yet, while this host leaves
   /// </summary>
   private readonly HashSet<int> _unsettled = new();
@@ -362,6 +367,7 @@ internal sealed partial class NetworkSession : ILeaving
     // Sending can fail again, which keeps them for later
     var held = _held.ToArray();
     _held.Clear();
+    _heldBytes = 0;
     foreach (var message in held)
       if (message.Player == null || FindPlayer(message.Player.Id) == message.Player)
         SendMessageToHost(message.Receiver, message.Player, message.Id, message.Data, Delivery.Reliable);
@@ -414,6 +420,7 @@ internal sealed partial class NetworkSession : ILeaving
       else if (message.Player == null || FindPlayer(message.Player.Id) == message.Player)
         SendMessage(LocalPlayer, message.Player, message.Id, message.Data, Delivery.Reliable);
     _held.Clear();
+    _heldBytes = 0;
   }
 
   /// <summary>

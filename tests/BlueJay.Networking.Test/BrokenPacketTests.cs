@@ -235,6 +235,28 @@ public class BrokenPacketTests : NetworkTests
   }
 
   [Fact]
+  public void AHostCannotNameMorePlayersThanTheSessionHolds()
+  {
+    using var world = NewWorld();
+    var link = new TestConnector(world.Network).Host(new HostOptions { Name = "room" }, new RawEvents())!;
+    world.Network.Step();
+    var ann = world.Add("Ann");
+    ann.Peer.Join(NetworkWorld.Room);
+    world.Network.Step();
+
+    // Says the session holds two, then lists three players in it
+    var writer = new PacketWriter().Start(PacketKind.Welcome)
+      .Number(1).Number(0).Number(5).Bytes(new byte[16]).Number(2).Flag(true).Text("room").Number(3);
+    foreach (var (id, name) in new[] { (0, "Host"), (1, "Ann"), (2, "Eve") })
+      writer.Number(id).Flag(false).Text(name);
+    link.Send(1, writer.Packet, Delivery.Reliable);
+    world.Frames();
+
+    Assert.Equal(SessionReason.Error, ann.Got<PeerFailedEvent>().Reason);
+    Assert.Equal(NetworkState.Offline, ann.Peer.State);
+  }
+
+  [Fact]
   public void UnreliableMessagesCanOvertakeTheWelcome()
   {
     using var world = NewWorld();
