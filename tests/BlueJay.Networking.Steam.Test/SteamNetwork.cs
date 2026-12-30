@@ -183,6 +183,10 @@ internal sealed class TestLink : INetworkLink, INetworkLinkEvents
 
   private string LinkName => $"link {_network.Links.IndexOf(this)}";
 
+  public string GetSource(int connection) => _link!.GetSource(connection);
+
+  public void HandOver(int connection) => _link!.HandOver(connection);
+
   public string MoveTo(string address)
   {
     Assert.DoesNotContain(Ends.Values, x => x.Open);

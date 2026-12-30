@@ -91,9 +91,9 @@ internal sealed class LiteNetLink : INetworkLink, INetEventListener
   private bool _tryAgain;
 
   /// <summary>
-  /// What the connection that is being accepted said about where it can be reached. Only used by the receiving thread
+  /// Client only: where the last host is
   /// </summary>
-  private string _acceptedPlaces = string.Empty;
+  private IPAddress _host = IPAddress.None;
 
   /// <summary>
   /// Creates the link, which does nothing until it hosts or joins
@@ -230,22 +230,33 @@ internal sealed class LiteNetLink : INetworkLink, INetEventListener
       // As seen from here, which is all there is for someone behind a router, and as they see it themselves. On the same network or
       // computer only one of the two may work for the others
       var seen = new IPEndPoint(found.Peer.Address, found.Peer.Port);
-      return string.Join(',', UdpAddress.ParseIPs(found.Places).Prepend(seen).Distinct().Take(UdpAddress.MaxPlaces));
+      return string.Join(',', UdpAddress.ParseIPs(found.Places ?? string.Empty).Where(x => UdpAddress.IsPrivate(x.Address)).Prepend(seen).Distinct().Take(UdpAddress.MaxPlaces));
     }
+  }
+
+  /// <inheritdoc />
+  public string GetSource(int connection)
+  {
+    if (Find(connection) is not { } peer)
+      return string.Empty;
+
+    // With IPv6 everyone has many addresses, and the first half is what their network has in common
+    var bytes = peer.Address.GetAddressBytes();
+    return Convert.ToHexString(bytes, 0, bytes.Length == 16 && !peer.Address.IsIPv4MappedToIPv6 ? 8 : bytes.Length);
+  }
+
+  /// <inheritdoc />
+  public void HandOver(int connection)
+  {
+    // There is nothing but the connections
   }
 
   /// <inheritdoc />
   public string MoveTo(string address)
   {
-    var places = UdpAddress.ParseIPs(address);
-
-    // The next host can be on the old host's own computer, where 127.0.0.1 is no use for others. It could be someone else entirely
-    var local = UdpAddress.Local();
-    if (places.Any(x => !IPAddress.IsLoopback(x.Address)) && !places.Any(x => local.Any(y => y.Address.Equals(x.Address))))
-      places.RemoveAll(x => IPAddress.IsLoopback(x.Address));
-
+    List<IPEndPoint> places;
     lock (_lock)
-      _movingTo = places;
+      _movingTo = places = UdpAddress.Reachable(UdpAddress.ParseIPs(address), _host);
     Connect(places);
     return address;
   }
@@ -285,9 +296,19 @@ internal sealed class LiteNetLink : INetworkLink, INetEventListener
   {
     var request = new NetDataWriter();
     request.Put(Key);
-    request.Put(string.Join(',', UdpAddress.Local().Take(UdpAddress.MaxPlaces - 1).Select(x => new IPEndPoint(x.Address, _net.LocalPort))));
     foreach (var place in places)
       _net.Connect(place, request);
+  }
+
+  /// <summary>
+  /// Tells the host where else this computer can be reached, in case it is the next host. It is the first message, and not in the request
+  /// to connect, so that only someone who answered gets to know it
+  /// </summary>
+  private void SendPlaces(NetPeer peer)
+  {
+    var places = new NetDataWriter();
+    places.Put(string.Join(',', UdpAddress.Local().Take(UdpAddress.MaxPlaces - 1).Select(x => new IPEndPoint(x.Address, _net.LocalPort))));
+    peer.Send(places, DeliveryMethod.ReliableOrdered);
   }
 
   /// <summary>
@@ -378,8 +399,7 @@ internal sealed class LiteNetLink : INetworkLink, INetEventListener
       isHost = _isHost && !_isSilent;
 
     // Without an answer they ask again, which is right for a next host who is not the host yet
-    if (!isHost || _net.ConnectedPeersCount >= MaxConnections || !request.Data.TryGetString(out var key) || key != Key
-      || !request.Data.TryGetString(out _acceptedPlaces))
+    if (!isHost || _net.ConnectedPeersCount >= MaxConnections || !request.Data.TryGetString(out var key) || key != Key)
       request.RejectForce();
     else
       request.Accept(); // Calls OnPeerConnected before it returns
@@ -388,11 +408,22 @@ internal sealed class LiteNetLink : INetworkLink, INetEventListener
   /// <inheritdoc />
   void INetEventListener.OnPeerConnected(NetPeer peer)
   {
+    bool isWanted, isClient;
+    lock (_lock)
+      (isWanted, isClient) = (!_isSilent && (_isHost || _connections.Count == 0), !_isHost);
+    if (isWanted && isClient)
+      SendPlaces(peer); // Before the session knows, so it is ahead of everything it sends
+
     lock (_lock)
     {
-      if (!_isSilent && (_isHost || _connections.Count == 0))
+      if (isWanted && !_isSilent)
       {
-        var connection = new Connection(++_lastId, peer, _isHost ? _acceptedPlaces : string.Empty);
+        var connection = new Connection(++_lastId, peer);
+        if (isClient)
+        {
+          connection.Places = string.Empty; // Hosts do not say
+          _host = peer.Address;
+        }
         peer.Tag = connection;
         _connections.Add(connection.Id, connection);
         _attempts = 0;
@@ -425,8 +456,14 @@ internal sealed class LiteNetLink : INetworkLink, INetEventListener
   {
     // A timeout comes from another thread, and nothing may come after it
     lock (_lock)
-      if (peer.Tag is Connection connection && _connections.ContainsKey(connection.Id) && !_isSilent)
+    {
+      if (peer.Tag is not Connection connection || !_connections.ContainsKey(connection.Id) || _isSilent)
+        return;
+      if (connection.Places == null && deliveryMethod == DeliveryMethod.ReliableOrdered)
+        connection.Places = reader.TryGetString(out var places) ? places : string.Empty; // See SendPlaces
+      else
         _events.Received(connection.Id, reader.GetRemainingBytesSpan());
+    }
   }
 
   /// <inheritdoc />
@@ -453,8 +490,7 @@ internal sealed class LiteNetLink : INetworkLink, INetEventListener
   /// </summary>
   /// <param name="id">Its number</param>
   /// <param name="peer">The other side</param>
-  /// <param name="places">Where the other side says it can be reached</param>
-  private sealed class Connection(int id, NetPeer peer, string places)
+  private sealed class Connection(int id, NetPeer peer)
   {
     /// <summary>
     /// Its number
@@ -467,9 +503,9 @@ internal sealed class LiteNetLink : INetworkLink, INetEventListener
     public NetPeer Peer { get; } = peer;
 
     /// <summary>
-    /// Where the other side says it can be reached
+    /// Where the other side says it can be reached, null until it did
     /// </summary>
-    public string Places { get; } = places;
+    public string? Places { get; set; }
 
     /// <summary>
     /// The milliseconds to the other side and back, null until it was measured

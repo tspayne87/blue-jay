@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -38,6 +39,80 @@ internal static class UdpAddress
   /// </summary>
   public static List<IPEndPoint> ParseIPs(string text)
     => text.Split(',').Take(MaxPlaces).Select(x => Parse(x, 0)).OfType<IPEndPoint>().Distinct().ToList();
+
+  /// <summary>
+  /// If an address only works on some network of its own, such as at home or in a VPN, and not on the internet
+  /// </summary>
+  public static bool IsPrivate(IPAddress address)
+    => Plain(address) is { AddressFamily: AddressFamily.InterNetwork } ip
+      ? ip.GetAddressBytes() is [10, ..] or [172, >= 16 and < 32, ..] or [192, 168, ..] or [100, >= 64 and < 128, ..]
+      : address.IsIPv6UniqueLocal || address.IsIPv6LinkLocal;
+
+  /// <summary>
+  /// Picks the places from another computer that the next host can really be at. The host chooses them, or the player who is next, and they
+  /// could name computers that have nothing to do with the game, to have everyone send them something
+  /// </summary>
+  /// <param name="places">The places</param>
+  /// <param name="host">Where the host is that sent them</param>
+  public static List<IPEndPoint> Reachable(List<IPEndPoint> places, IPAddress host)
+    => Reachable(places, host, Local().Select(x => (x.Address, x.PrefixLength)).ToArray());
+
+  /// <inheritdoc cref="Reachable(List{IPEndPoint}, IPAddress)" />
+  /// <param name="places">The places</param>
+  /// <param name="host">Where the host is that sent them</param>
+  /// <param name="local">This computer's own IPv4 addresses, and how many bits of each are the network</param>
+  internal static List<IPEndPoint> Reachable(List<IPEndPoint> places, IPAddress host, params (IPAddress Address, int Prefix)[] local)
+  {
+    var isHostHere = IPAddress.IsLoopback(host) || local.Any(x => x.Address.Equals(Plain(host)));
+    var isHostNear = isHostHere || IsPrivate(host);
+    var hasPublic = false;
+    return places.Where(place =>
+    {
+      // Games get a high port when they join. The low ones belong to services such as DNS
+      var address = Plain(place.Address);
+      if (place.Port < 1024 || address.IsIPv6Multicast || address.AddressFamily == AddressFamily.InterNetwork && address.GetAddressBytes()[0] >= 224)
+        return false;
+      if (IPAddress.IsLoopback(address))
+        return isHostHere; // The next host is on the old one's computer, so this only means the right one there
+      var networks = local.Where(x => IsInNetwork(address, x.Address, x.Prefix)).ToArray();
+      if (networks.Any(x => IsBroadcast(address, x.Prefix)))
+        return false;
+      if (IsPrivate(address))
+        return isHostNear || networks.Length > 0;
+
+      // The one the host sees. Nobody has more than that
+      var isFirst = !hasPublic;
+      hasPublic = true;
+      return isFirst;
+    }).ToList();
+  }
+
+  /// <summary>
+  /// An IPv4 address that is written as IPv6 as what it is
+  /// </summary>
+  private static IPAddress Plain(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+
+  /// <summary>
+  /// If an address is on one of this computer's networks
+  /// </summary>
+  private static bool IsInNetwork(IPAddress address, IPAddress local, int prefix)
+    => address.AddressFamily == AddressFamily.InterNetwork && ((Number(address) ^ Number(local)) & ~HostBits(prefix)) == 0;
+
+  /// <summary>
+  /// If an address means every computer on a network
+  /// </summary>
+  private static bool IsBroadcast(IPAddress address, int prefix)
+    => prefix < 31 && (Number(address) & HostBits(prefix)) == HostBits(prefix);
+
+  /// <summary>
+  /// The bits of an address that are not the network
+  /// </summary>
+  private static uint HostBits(int prefix) => prefix > 31 ? 0 : uint.MaxValue >> prefix;
+
+  /// <summary>
+  /// The bits of an IPv4 address
+  /// </summary>
+  private static uint Number(IPAddress address) => BinaryPrimitives.ReadUInt32BigEndian(address.GetAddressBytes());
 
   /// <summary>
   /// This computer's addresses on its networks, the one others can most likely reach first

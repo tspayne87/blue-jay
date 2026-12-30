@@ -1,3 +1,4 @@
+using System.Globalization;
 using Steamworks;
 using Steamworks.Data;
 
@@ -19,7 +20,7 @@ internal sealed class FacepunchSteamLobbyApi : ISteamLobbyApi
   private const string NameKey = "name";
 
   /// <summary>
-  /// The data of a member who hosts
+  /// The lobby data with the Steam id of the host. Only the owner can change it, unlike the data of a member
   /// </summary>
   private const string HostKey = "host";
 
@@ -56,14 +57,14 @@ internal sealed class FacepunchSteamLobbyApi : ISteamLobbyApi
   }
 
   /// <inheritdoc />
-  public SteamLobbyMember[] GetMembers(ulong lobby)
-  {
-    var steam = new Lobby(lobby);
-    return steam.Members.Select(x => new SteamLobbyMember(x.Id, int.TryParse(steam.GetMemberData(x, HostKey), out var turn) ? turn : 0)).ToArray();
-  }
+  public ulong[] GetMembers(ulong lobby) => new Lobby(lobby).Members.Select(x => x.Id.Value).ToArray();
 
   /// <inheritdoc />
-  public void SetHostTurn(ulong lobby, int turn) => new Lobby(lobby).SetMemberData(HostKey, turn.ToString());
+  public ulong GetHost(ulong lobby)
+    => ulong.TryParse(new Lobby(lobby).GetData(HostKey), NumberStyles.None, CultureInfo.InvariantCulture, out var host) ? host : 0;
+
+  /// <inheritdoc />
+  public void SetHost(ulong lobby, ulong user) => new Lobby(lobby).SetData(HostKey, user.ToString(CultureInfo.InvariantCulture));
 
   /// <inheritdoc />
   public void Describe(ulong lobby, string game, string name)

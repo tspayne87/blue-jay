@@ -29,5 +29,5 @@ The host shows *INetworkPeer.Address* and the others type it. It can hold severa
 ## Good to know
 - Windows can ask about the firewall, also when joining, as any player can become the host.
 - Over the internet the host has to forward the port. Changing hosts then often does not work.
-- **Nothing is encrypted, and nobody proves who they are.**
+- **Nothing is encrypted, and nobody proves who they are.** See [Playing Safely Online](/guide/networking-security).
 - The other players get to know the IP address of the host, and of the player who would host next.

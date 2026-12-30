@@ -236,6 +236,10 @@ internal sealed class TestLink : INetworkLink, INetworkLinkEvents
     return other._name;
   }
 
+  public string GetSource(int connection) => _link.GetSource(connection);
+
+  public void HandOver(int connection) => _link.HandOver(connection);
+
   public string MoveTo(string address)
   {
     Assert.DoesNotContain(Ends.Values, x => x.Open);

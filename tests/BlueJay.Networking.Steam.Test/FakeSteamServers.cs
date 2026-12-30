@@ -57,7 +57,6 @@ internal sealed class FakeSteamServers : TimeProvider
   {
     if (!Lobbies.TryGetValue(lobby, out var found) || !found.Members.Remove(user))
       return;
-    found.HostTurns.Remove(user);
     if (found.Members.Count == 0)
       Lobbies.Remove(lobby);
     else if (found.Owner == user)
@@ -70,7 +69,7 @@ internal sealed class FakeLobby
   public required ulong Owner;
   public required int MaxMembers;
   public readonly List<ulong> Members = new();
-  public readonly Dictionary<ulong, int> HostTurns = new();
+  public ulong Host;
   public string? Game, Name;
   public SessionVisibility? Visibility;
   public bool Joinable = true;
@@ -198,14 +197,11 @@ internal sealed class FakeSteamUser : ISteamLobbyApi, ISteamSocketsApi
     });
   }
 
-  public SteamLobbyMember[] GetMembers(ulong lobby)
-    => Mine(lobby) is { } found ? found.Members.Select(x => new SteamLobbyMember(x, found.HostTurns.GetValueOrDefault(x))).ToArray() : [];
+  public ulong[] GetMembers(ulong lobby) => Mine(lobby)?.Members.ToArray() ?? [];
 
-  public void SetHostTurn(ulong lobby, int turn)
-  {
-    if (Mine(lobby) is { } found)
-      found.HostTurns[Client.UserId] = turn;
-  }
+  public ulong GetHost(ulong lobby) => Mine(lobby)?.Host ?? 0;
+
+  public void SetHost(ulong lobby, ulong user) => Owned(lobby).Host = user;
 
   public void Describe(ulong lobby, string game, string name)
   {

@@ -141,6 +141,7 @@ internal sealed partial class NetworkSession
         if (!reader.IsComplete || _nextHost == null || State != NetworkState.Joined)
           return false;
         State = NetworkState.ChangingHost;
+        _moveDeadline = After(MoveTimeout);
         _link!.Send(_hostConnection, _writer.Start(PacketKind.Settled).Packet, Delivery.Reliable);
         return true;
 
@@ -148,8 +149,7 @@ internal sealed partial class NetworkSession
         var asked = (Sender: reader.Number(), Id: (ushort)reader.Number());
         if (reader.IsBroken || !IsAllowed(reader.Rest.Length, delivery) || _nextHost != LocalPlayer || State != NetworkState.ChangingHost)
           return false;
-        _requests.Add((asked.Sender, asked.Id, packet.AsMemory(packet.Length - reader.Rest.Length)));
-        return true;
+        return TakeRequest(asked.Sender, asked.Id, packet.AsMemory(packet.Length - reader.Rest.Length));
 
       case PacketKind.Message:
         var sender = FindPlayer(reader.Number());
@@ -178,7 +178,7 @@ internal sealed partial class NetworkSession
     var token = reader.Bytes(TokenSize).ToArray();
     var maxPlayers = reader.Number();
     var joinable = reader.Byte() == 1;
-    var name = reader.Text();
+    var name = CleanText(reader.Text(), MaxTextLength);
     var count = reader.Number();
     if (reader.IsBroken || count > NetworkLimits.MaxPlayers)
       return false;

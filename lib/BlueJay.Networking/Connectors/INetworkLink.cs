@@ -52,11 +52,27 @@ public interface INetworkLink : IDisposable
   string? GetAddress(int connection);
 
   /// <summary>
+  /// Host only: who is behind a connection, as far as they cannot choose it themselves, such as an IP address. Connections from the same
+  /// computer give the same. Used to keep one of them from taking the place of everyone else who wants to join
+  /// </summary>
+  /// <param name="connection">The connection</param>
+  /// <returns>Will return the source, empty when the connection is gone</returns>
+  string GetSource(int connection);
+
+  /// <summary>
+  /// Host only: this host is about to leave, and says who takes over. For what a connector has to give them while both are still there.
+  /// Called again when it becomes someone else
+  /// </summary>
+  /// <param name="connection">The connection of the next host</param>
+  void HandOver(int connection);
+
+  /// <summary>
   /// Client only: connects to another host, after the connection to the last one is gone. Keeps trying, because that host may not know
   /// yet that it is one. Answers with <see cref="INetworkLinkEvents.Connected"/>, and never gives up by itself. Called again when that
   /// connection is lost too early
   /// </summary>
-  /// <param name="address">An address from <see cref="GetAddress"/>, as the old host saw it</param>
+  /// <param name="address">An address from <see cref="GetAddress"/>, as the old host saw it. It comes from another computer, so leave out
+  /// what makes no sense to connect to</param>
   /// <returns>Will return the address others need to join the session at that host, which can be the one it already had</returns>
   string MoveTo(string address);
 

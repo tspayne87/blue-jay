@@ -9,9 +9,9 @@ namespace BlueJay.Networking.Internal;
 internal sealed partial class NetworkSession
 {
   /// <summary>
-  /// Connections that did not say hello yet, and until when they can
+  /// Connections that did not say hello yet, until when they can, and where they come from
   /// </summary>
-  private readonly Dictionary<int, long> _pending = new();
+  private readonly Dictionary<int, (long Deadline, string Source)> _pending = new();
 
   /// <summary>
   /// Connections that were refused or kicked, until when they can answer the goodbye, and why
@@ -33,10 +33,31 @@ internal sealed partial class NetworkSession
   /// </summary>
   private void OnClientConnected(int connection)
   {
-    if (State == NetworkState.Hosting && _pending.Count < MaxPending + _absent.Count)
-      _pending.Add(connection, After(HelloTimeout));
+    var source = _link!.GetSource(connection);
+    if (State == NetworkState.Hosting && MakeRoom(source))
+      _pending.Add(connection, (After(HelloTimeout), source));
     else
       Close(connection, SessionReason.Full);
+  }
+
+  /// <summary>
+  /// Makes sure one more connection can wait to say hello. When there are too many, whoever has the most of them loses the oldest, so
+  /// one computer cannot keep the others out
+  /// </summary>
+  /// <param name="source">Where the new connection comes from</param>
+  /// <returns>Will return false if there is no room for it</returns>
+  private bool MakeRoom(string source)
+  {
+    if (_pending.Count < MaxPending + _absent.Count)
+      return true;
+
+    var most = _pending.GroupBy(x => x.Value.Source).MaxBy(x => x.Count())!;
+    if (most.Count() <= _pending.Values.Count(x => x.Source == source) + 1)
+      return false;
+    var oldest = most.MinBy(x => x.Value.Deadline).Key;
+    _pending.Remove(oldest);
+    Close(oldest, SessionReason.Full);
+    return true;
   }
 
   /// <summary>
@@ -163,8 +184,7 @@ internal sealed partial class NetworkSession
         var id = (ushort)reader.Number();
         if (reader.IsBroken || !IsAllowed(reader.Rest.Length, delivery) || target == player.Id)
           return false;
-        OnPlayerMessage(player, kind, target, id, packet.AsMemory(packet.Length - reader.Rest.Length), delivery);
-        return true;
+        return OnPlayerMessage(player, kind, target, id, packet.AsMemory(packet.Length - reader.Rest.Length), delivery);
 
       case PacketKind.Settled:
         _unsettled.Remove(player.Connection);
@@ -184,7 +204,8 @@ internal sealed partial class NetworkSession
   /// <param name="id">The id of its type</param>
   /// <param name="data">What the type wrote</param>
   /// <param name="delivery">How it travels</param>
-  private void OnPlayerMessage(
+  /// <returns>Will return false if the player sent too much</returns>
+  private bool OnPlayerMessage(
     NetworkPlayer player, PacketKind kind, int target, ushort id, ReadOnlyMemory<byte> data, Delivery delivery)
   {
     if (kind == PacketKind.ToPlayer && target != LocalPlayer.Id)
@@ -196,9 +217,10 @@ internal sealed partial class NetworkSession
         SendMessage(player, receiver, id, data.Span, delivery);
     }
     else if (kind == PacketKind.ToHost && _isHandingOver)
-      _requests.Add((player.Id, id, data)); // For the next host
+      return KeepRequest(player.Id, id, data); // For the next host
     else if (RaiseMessage(player, id, data) && kind == PacketKind.ToEveryone)
       SendMessage(player, null, id, data.Span, delivery);
+    return true;
   }
 
   /// <summary>
@@ -285,7 +307,13 @@ internal sealed partial class NetworkSession
   private bool Refuse(int connection, SessionReason reason)
   {
     _pending.Remove(connection);
-    SayGoodbye(connection, reason);
+
+    // The reason also arrives without waiting, only less surely
+    var source = _link!.GetSource(connection);
+    if (_closing.Keys.Count(x => _link.GetSource(x) == source) < MaxPending)
+      SayGoodbye(connection, reason);
+    else
+      Close(connection, reason);
     return true;
   }
 

@@ -147,6 +147,15 @@ internal sealed class TestLink : INetworkLink
     return other.CanHost ? other.Address : null;
   }
 
+  /// <summary>
+  /// Where this link connects from, by default the same for everyone
+  /// </summary>
+  public string Source = "here";
+
+  public string GetSource(int connection) => Ends[connection].Other?.Link.Source ?? string.Empty;
+
+  public void HandOver(int connection) => Assert.True(Ends[connection].Open);
+
   public string MoveTo(string address)
   {
     Assert.DoesNotContain(Ends.Values, x => x.Open);

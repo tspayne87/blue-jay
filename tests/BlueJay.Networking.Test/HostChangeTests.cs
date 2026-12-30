@@ -401,6 +401,10 @@ public class HostChangeTests : NetworkTests
     var bob = world.Join("Bob");
     world.Vanish(host);
     world.Games.Remove(bob); // Slow
+#if STEAM_NETWORK
+    // A stranger only finds the new host once it has the lobby, and Bob is too slow to pass it on
+    world.Network.Steam.Lobbies.Values.Single().Owner = world.Network.Steam.Users[1].Client.UserId;
+#endif
     world.Frames();
 
     var stranger = Rejoin(new byte[16]);
@@ -427,6 +431,72 @@ public class HostChangeTests : NetworkTests
       world.Frames();
       return events;
     }
+  }
+
+  [Fact]
+  public void AHostCannotFillTheNextHostsMemory()
+  {
+    using var world = NewWorld();
+    var host = world.Host();
+    var ann = world.Join("Ann");
+    var bob = world.Join("Bob");
+    var link = host.Connector.Last!;
+    world.Games.Remove(host); // From here on it only does what the test does
+    link.Send(1, [(byte)PacketKind.HostLeaving], Delivery.Reliable);
+    var request = new byte[50_000];
+    new byte[] { (byte)PacketKind.Request, 2, 0, 1, 0 }.CopyTo(request, 0);
+    var sent = 0;
+    for (; sent < 200 && ann.Peer.State != NetworkState.Offline; ++sent)
+    {
+      link.Send(1, request, Delivery.Reliable);
+      world.Frames(2);
+    }
+    Assert.InRange(sent, 10, 100); // 100 KB, and one large message for each of the 8 players
+    Assert.Equal(SessionReason.Error, ann.Got<PeerEndedEvent>().Reason);
+    Assert.Equal(NetworkState.Joined, bob.Peer.State);
+  }
+
+  [Fact]
+  public void AHostThatOnlySaysItLeavesIsLeft()
+  {
+    using var world = NewWorld();
+    var host = world.Host();
+    var ann = world.Join("Ann");
+    var bob = world.Join("Bob");
+    world.Games.Remove(host);
+    foreach (var connection in new[] { 1, 2 })
+      host.Connector.Last!.Send(connection, [(byte)PacketKind.HostLeaving], Delivery.Reliable);
+    world.Frames();
+    Assert.Equal(NetworkState.ChangingHost, ann.Peer.State);
+    world.Clock.Advance(11);
+    world.Frames(12);
+    Assert.Equal(NetworkState.Hosting, ann.Peer.State);
+    Assert.Equal(["Ann", "Bob"], bob.Names);
+  }
+
+  [Fact]
+  public void OnePlayersFloodDoesNotTakeTheOthersRequests()
+  {
+    using var world = NewWorld();
+    var host = world.Host();
+    var ann = world.Join("Ann");
+    var bob = world.Join("Bob");
+    var eve = world.Join("Eve");
+    world.Games.Remove(eve);
+    host.Peer.Leave();
+    bob.Say(NetworkMessage.ToHost(new Number(7)));
+    for (var i = 0; i < 40; ++i)
+    {
+      var request = new byte[1000];
+      new byte[] { (byte)PacketKind.ToHost, 1, 0 }.CopyTo(request, 0);
+      eve.Connector.Last!.Send(1, request, Delivery.Reliable);
+    }
+    world.Frames(12);
+    world.Clock.Advance(1.1);
+    world.Frames(12);
+    Assert.Equal(NetworkState.Hosting, ann.Peer.State);
+    Assert.Equal([7], ann.Numbers);
+    Assert.Equal(["Ann", "Bob"], bob.Names); // Eve sent more than her part
   }
 
   [Fact]

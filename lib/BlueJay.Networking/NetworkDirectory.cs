@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using BlueJay.Events.Interfaces;
 using BlueJay.Networking.Connectors;
 using BlueJay.Networking.Events;
+using BlueJay.Networking.Internal;
 
 namespace BlueJay.Networking;
 
@@ -50,7 +51,7 @@ public sealed class NetworkDirectory(IEnumerable<INetworkConnector> connectors, 
   {
     foreach (var connector in _connectors)
       if (connector is INetworkSearch search && connector.IsAvailable && _searching.Add(connector.Name))
-        search.Search(sessions => _found.Enqueue(new SessionsFoundEvent(connector.Name, sessions)));
+        search.Search(sessions => _found.Enqueue(new SessionsFoundEvent(connector.Name, sessions.Select(Clean).ToArray())));
     return IsSearching;
   }
 
@@ -58,6 +59,12 @@ public sealed class NetworkDirectory(IEnumerable<INetworkConnector> connectors, 
   public bool OpenInvite()
     => peer is { State: NetworkState.Hosting or NetworkState.Joined, Address: { } address }
       && _connectors.FirstOrDefault(x => x.Name == address.Connector) is INetworkInvites invites && invites.OpenInvite(address.Value);
+
+  /// <summary>
+  /// Makes the name of a session safe to show, as another player chose it
+  /// </summary>
+  private static FoundSession Clean(FoundSession session)
+    => NetworkSession.CleanText(session.Name, NetworkSession.MaxTextLength) is var name && name == session.Name ? session : session with { Name = name };
 
   /// <summary>
   /// Dispatches the answers and invites that came in

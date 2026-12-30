@@ -51,6 +51,7 @@ const config = {
             { text: 'Entities', link: '/guide/entities' },
             { text: 'Queries', link: '/guide/queries' },
             { text: 'Multiplayer', link: '/guide/networking' },
+            { text: 'Playing Safely Online', link: '/guide/networking-security' },
             { text: 'Moving to Networking', link: '/guide/moving-to-networking' }
           ]
         }

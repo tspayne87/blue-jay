@@ -81,7 +81,7 @@ public class SteamLinkTests
     Assert.Empty(host.Reports);
     Run(2, host);
     var lobby = _servers.Lobbies[host.Lobby];
-    Assert.Equal((visibility, members, "Room", 1), (lobby.Visibility, lobby.MaxMembers, lobby.Name, lobby.HostTurns[host.Id]));
+    Assert.Equal((visibility, members, "Room", host.Id), (lobby.Visibility, lobby.MaxMembers, lobby.Name, lobby.Host));
 
     host.Link.Dispose();
     Assert.Empty(_servers.Lobbies);
@@ -144,7 +144,7 @@ public class SteamLinkTests
 
     // With others in it who never say who hosts, it takes a while
     var lobby = NewHost();
-    _servers.Lobbies[lobby.Lobby].HostTurns.Clear();
+    _servers.Lobbies[lobby.Lobby].Host = 0;
     var other = new Player(_servers);
     other.Join(lobby.Address);
     Run(20, other);
@@ -318,17 +318,58 @@ public class SteamLinkTests
   }
 
   [Fact]
-  public void ANewPlayerFindsTheNewHostWhileTheOldOneIsStillInTheLobby()
+  public void ANewPlayerWaitsUntilTheNewHostHasTheLobby()
   {
     var host = NewHost();
     var ann = NewClient(host);
     host.User.IsCutOff = true; // Steam did not notice yet
     ann.Link.TakeOver(new HostOptions());
-    Assert.Equal(2, _servers.Lobbies[host.Lobby].HostTurns[ann.Id]);
     var bob = new Player(_servers);
     bob.Join(host.Address);
     Run(6, ann, bob);
+    Assert.Empty(bob.Reports);
+    host.User.CutOff();
+    Assert.Equal(bob.Id, _servers.Lobbies[host.Lobby].Owner); // Who does not know who hosts, so he passes it on
+    Run(12, ann, bob);
     Assert.Equal([1], bob.Reports);
+    Assert.Equal((ann.Id, ann.Id), (_servers.Lobbies[host.Lobby].Owner, _servers.Lobbies[host.Lobby].Host));
+  }
+
+  [Fact]
+  public void AHostWhoLeavesGivesTheLobbyToTheNextOne()
+  {
+    var host = NewHost();
+    var ann = NewClient(host);
+    var eve = NewClient(host, ann); // Steam would pick her
+    var lobby = _servers.Lobbies[host.Lobby];
+    host.Link.HandOver(1);
+    Run(6, host, ann, eve);
+    Assert.Equal((ann.Id, 0ul), (lobby.Owner, lobby.Host)); // Ann does not give it back
+    host.Link.Dispose();
+    Run(1, ann, eve);
+    Assert.Equal(ann.Id, lobby.Owner);
+
+    var bob = new Player(_servers);
+    bob.Join(host.Address);
+    Run(3, ann, bob);
+    ann.Link.TakeOver(new HostOptions());
+    Run(6, ann, bob);
+    Assert.Equal((ann.Id, ann.Id), (lobby.Owner, lobby.Host));
+    Assert.Equal([1], bob.Reports);
+  }
+
+  [Fact]
+  public void AMemberCannotPretendToHost()
+  {
+    var host = NewHost();
+    var eve = NewClient(host);
+    eve.Link.TakeOver(new HostOptions()); // While the host is still there
+    Run(3, host, eve);
+    var bob = NewClient(host, eve);
+    bob.Link.Send(1, [1], Delivery.Reliable);
+    Run(2, host, eve, bob);
+    Assert.Equal([1], Assert.IsType<byte[]>(host.Reports[^1]));
+    Assert.Equal(host.Id, _servers.Lobbies[host.Lobby].Host);
   }
 
   [Fact]

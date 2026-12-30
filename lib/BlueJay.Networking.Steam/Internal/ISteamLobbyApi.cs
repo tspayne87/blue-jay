@@ -6,13 +6,6 @@ namespace BlueJay.Networking.Steam.Internal;
 internal readonly record struct SteamFoundLobby(ulong Id, string Name, int Members, int MaxMembers);
 
 /// <summary>
-/// A player in a lobby
-/// </summary>
-/// <param name="Id">The Steam id</param>
-/// <param name="HostTurn">What the player gave <see cref="ISteamLobbyApi.SetHostTurn"/>, 0 if nothing</param>
-internal readonly record struct SteamLobbyMember(ulong Id, int HostTurn);
-
-/// <summary>
 /// Steam's lobbies, only to be used while Steam is available. Facepunch's classes are static, this lets tests replace them. The tasks
 /// can finish on any thread
 /// </summary>
@@ -54,14 +47,17 @@ internal interface ISteamLobbyApi
   /// <summary>
   /// The players in a lobby this player is in too
   /// </summary>
-  SteamLobbyMember[] GetMembers(ulong lobby);
+  ulong[] GetMembers(ulong lobby);
 
   /// <summary>
-  /// Tells the others in a lobby that this player hosts. Every member can do this, not only the owner
+  /// Who hosts according to the lobby, 0 if it does not say. It can still name a host who is gone
   /// </summary>
-  /// <param name="lobby">The lobby</param>
-  /// <param name="turn">Higher than that of every host before, as one that vanished can still be in the lobby for a while</param>
-  void SetHostTurn(ulong lobby, int turn);
+  ulong GetHost(ulong lobby);
+
+  /// <summary>
+  /// Tells the others in a lobby who hosts, 0 when nobody does right now. Only as the owner
+  /// </summary>
+  void SetHost(ulong lobby, ulong user);
 
   /// <summary>
   /// Names a lobby and says which game it is for, only as the owner

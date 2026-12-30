@@ -7,7 +7,7 @@
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <DefineConstants>$(DefineConstants);REAL_NETWORK</DefineConstants>
+    <DefineConstants>$(DefineConstants);REAL_NETWORK;STEAM_NETWORK</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

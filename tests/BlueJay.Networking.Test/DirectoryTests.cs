@@ -48,6 +48,20 @@ public class DirectoryTests : NetworkTests
   }
 
   [Fact]
+  public void NamesOfFoundSessionsAreCleaned()
+  {
+    using var world = NewWorld();
+    var game = world.Add("Ann");
+    var connector = new FakeSearch("first");
+    var directory = new NetworkDirectory([connector], game.Peer);
+    directory.Search();
+    var address = new NetworkAddress("first", "x");
+    connector.Searches[0]([new(address, "Ro\nom\u202E", 1, 4), new(address, new string('x', 5000), 1, 4)]);
+    directory.Update(game.View.Queue);
+    Assert.Equal(["Room", new string('x', 128)], game.Got<SessionsFoundEvent>().Sessions.Select(x => x.Name));
+  }
+
+  [Fact]
   public void AListenerCanSearchAgain()
   {
     using var world = NewWorld();

@@ -20,6 +20,11 @@ internal sealed partial class NetworkSession : ILeaving
   private const int TokenSize = 16;
 
   /// <summary>
+  /// Counted on top of each request, so that many tiny ones do not count as nothing
+  /// </summary>
+  private const int RequestOverhead = 64;
+
+  /// <summary>
   /// How long a player has to reach the next host, and how long that waits for them
   /// </summary>
   private static readonly TimeSpan MoveTimeout = TimeSpan.FromSeconds(10);
@@ -38,6 +43,11 @@ internal sealed partial class NetworkSession : ILeaving
   /// Requests a leaving host got and did not handle, with who sent them. They are handled by the next host
   /// </summary>
   private readonly List<(int Sender, ushort Id, ReadOnlyMemory<byte> Data)> _requests = new();
+
+  /// <summary>
+  /// The bytes in <see cref="_requests"/> by who sent them
+  /// </summary>
+  private readonly Dictionary<int, long> _requestBytes = new();
 
   /// <summary>
   /// Client only: messages that could not be sent, for the next host
@@ -95,7 +105,8 @@ internal sealed partial class NetworkSession : ILeaving
   private bool _isMoving;
 
   /// <summary>
-  /// Until when the next host has to be reached, or on that host, until when the others have to come back
+  /// Until when a host that is leaving has to be gone, then until when the next one has to be reached, or on that host, until when the
+  /// others have to come back
   /// </summary>
   private long _moveDeadline;
 
@@ -134,6 +145,8 @@ internal sealed partial class NetworkSession : ILeaving
     // First the tokens, so the next host has them whenever the others think it is the next host
     if (changed)
     {
+      if (_isHandingOver)
+        _link!.HandOver(next.Connection);
       foreach (var player in _players)
         SendToken(player);
       TellClients(NextHost());
@@ -167,6 +180,8 @@ internal sealed partial class NetworkSession : ILeaving
     _isHandingOver = true;
     IsJoinable = false;
     _handoverDeadline = After(GoodbyeTimeout);
+    if (_nextHost != null)
+      _link!.HandOver(_nextHost.Connection);
     foreach (var player in _clients.Values)
       TellLeaving(player);
   }
@@ -239,6 +254,56 @@ internal sealed partial class NetworkSession : ILeaving
       _link!.TakeOver(_hostOptions);
     else
       _movedAddress = _link!.MoveTo(_nextAddress);
+  }
+
+  /// <summary>
+  /// Client: goes on without a host that is still connected
+  /// </summary>
+  private void LoseHost()
+  {
+    if (_nextHost == null)
+    {
+      End(SessionReason.HostLeft);
+      return;
+    }
+    Close(_hostConnection, SessionReason.Left);
+    ChangeHost(SessionReason.HostLeft);
+  }
+
+  /// <summary>
+  /// Host: keeps a request for the next host. Everyone has an equal part of the space
+  /// </summary>
+  /// <returns>Will return false if the player already filled theirs</returns>
+  private bool KeepRequest(int sender, ushort id, ReadOnlyMemory<byte> data)
+  {
+    if (_requestBytes.GetValueOrDefault(sender) >= _options.MaxWaitingBytes / _hostOptions.MaxPlayers)
+      return false;
+    AddRequest(sender, id, data);
+    return true;
+  }
+
+  /// <summary>
+  /// Client: takes a request from the host that is leaving. Allows all that <see cref="KeepRequest"/> does, where the last request of
+  /// each player can go over the limit
+  /// </summary>
+  /// <returns>Will return false if there are more than any host would keep</returns>
+  private bool TakeRequest(int sender, ushort id, ReadOnlyMemory<byte> data)
+  {
+    var most = _options.MaxWaitingBytes + _hostOptions.MaxPlayers * (long)(NetworkLimits.MaxReliableSize + RequestOverhead);
+    var isOneMore = !_requestBytes.ContainsKey(sender) && _requestBytes.Count >= NetworkLimits.MaxPlayers;
+    if (isOneMore || _requestBytes.Values.Sum() >= most)
+      return false;
+    AddRequest(sender, id, data);
+    return true;
+  }
+
+  /// <summary>
+  /// Adds a request for the next host
+  /// </summary>
+  private void AddRequest(int sender, ushort id, ReadOnlyMemory<byte> data)
+  {
+    _requests.Add((sender, id, data));
+    _requestBytes[sender] = _requestBytes.GetValueOrDefault(sender) + data.Length + RequestOverhead;
   }
 
   /// <summary>
@@ -342,6 +407,7 @@ internal sealed partial class NetworkSession : ILeaving
       if (FindPlayer(sender) is { } player)
         RaiseMessage(player, id, data);
     _requests.Clear();
+    _requestBytes.Clear();
     foreach (var message in _held)
       if (message.Receiver == MessageReceiver.Host)
         RaiseMessage(LocalPlayer, message.Id, message.Data);

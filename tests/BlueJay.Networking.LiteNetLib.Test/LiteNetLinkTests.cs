@@ -225,6 +225,8 @@ public class LiteNetLinkTests
     RealLinks.Until(() => host.Events.Connections.Length == 1 && next.Events.Connections.Length == 1);
     RealLinks.Join(other.Link, host.Events.Address!);
     RealLinks.Until(() => host.Events.Connections.Length == 2 && other.Events.Connections.Length == 1);
+    Assert.Equal((host.Link.GetSource(1), string.Empty), (host.Link.GetSource(2), host.Link.GetSource(3)));
+    Assert.NotEmpty(host.Link.GetSource(1));
     var address = host.Link.GetAddress(1)!;
     Assert.InRange(address.Split(',').Length, 1, UdpAddress.MaxPlaces);
     host.Link.Dispose();
@@ -282,6 +284,69 @@ public class LiteNetLinkTests
     var client = links.Create();
     RealLinks.Join(client.Link, host.Events.Address!);
     RealLinks.Until(() => host.Events.Connections.Length == 1);
+  }
+
+  [Theory]
+  [InlineData("127.0.0.1", "127.0.0.1:5000,192.168.1.9:5000", "127.0.0.1:5000 192.168.1.9:5000")]
+  [InlineData("192.168.1.5", "127.0.0.1:5000", "127.0.0.1:5000")] // The host is on this computer
+  [InlineData("192.168.1.7", "127.0.0.1:5000,192.168.1.7:5000", "192.168.1.7:5000")]
+  [InlineData("192.168.1.7", "10.8.0.3:5000", "10.8.0.3:5000")] // Another network the host may be on too
+  [InlineData("192.168.1.7", "192.168.1.1:53,192.168.1.1:80", "")] // The router
+  [InlineData("192.168.1.7", "192.168.1.255:5000,224.0.0.1:5000", "")] // Everyone at once
+  [InlineData("8.8.8.8", "9.9.9.9:5000,192.168.1.9:5000", "9.9.9.9:5000 192.168.1.9:5000")] // Next host in the same home
+  [InlineData("8.8.8.8", "127.0.0.1:5000,10.0.0.1:5000,172.16.0.1:5000", "")]
+  [InlineData("8.8.8.8", "9.9.9.9:5000,9.9.9.8:5000,9.9.9.7:5000", "9.9.9.9:5000")]
+  [InlineData("8.8.8.8", "[::ffff:127.0.0.1]:5000,[::1]:5000,[fe80::1]:5000,[ff02::1]:5000,[::ffff:10.0.0.1]:5000", "")]
+  [InlineData("8.8.8.8", "[2001:db8::1]:5000", "[2001:db8::1]:5000")]
+  public void OnlyPlacesThatCanBeTheNextHostAreUsed(string host, string places, string expected)
+  {
+    var found = UdpAddress.Reachable(UdpAddress.ParseIPs(places), IPAddress.Parse(host), (IPAddress.Parse("192.168.1.5"), 24));
+    Assert.Equal(expected, string.Join(' ', found));
+  }
+
+  [Fact]
+  public void AClientCanOnlyNamePlacesOnItsOwnNetwork()
+  {
+    using var links = new RealLinks();
+    var host = links.Create();
+    host.Link.Host();
+    var listener = new EventBasedNetListener();
+    var other = new NetManager(listener) { UnsyncedEvents = true };
+    listener.PeerConnectedEvent += peer =>
+    {
+      var places = new NetDataWriter();
+      places.Put("9.9.9.9:5000,10.1.2.3:5000,127.0.0.1:6000,8.8.8.8:53");
+      peer.Send(places, DeliveryMethod.ReliableOrdered);
+      peer.Send([1], DeliveryMethod.ReliableOrdered);
+    };
+    other.Start();
+    other.Connect("127.0.0.1", host.Link.Net.LocalPort, "BlueJay");
+    RealLinks.Until(() => host.Events.Received.Length > 0);
+    var address = host.Link.GetAddress(1);
+    var port = other.LocalPort;
+    other.Stop();
+    Assert.Equal([1], Assert.Single(host.Events.Received)); // The places are not for the session
+    Assert.Equal($"127.0.0.1:{port},10.1.2.3:5000", address);
+  }
+
+  [Fact]
+  public void WhoAsksToConnectSaysNothingAboutTheirNetwork()
+  {
+    using var links = new RealLinks();
+    var asked = new System.Collections.Concurrent.ConcurrentQueue<int>();
+    var listener = new EventBasedNetListener();
+    listener.ConnectionRequestEvent += request =>
+    {
+      request.Data.GetString();
+      asked.Enqueue(request.Data.AvailableBytes);
+      request.Reject();
+    };
+    var other = new NetManager(listener) { UnsyncedEvents = true };
+    other.Start();
+    RealLinks.Join(links.Create().Link, $"127.0.0.1:{other.LocalPort}");
+    RealLinks.Until(() => !asked.IsEmpty);
+    other.Stop();
+    Assert.All(asked, x => Assert.Equal(0, x));
   }
 
   [Theory]

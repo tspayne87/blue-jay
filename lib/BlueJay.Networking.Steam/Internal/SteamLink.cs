@@ -8,9 +8,10 @@ namespace BlueJay.Networking.Steam.Internal;
 /// over Steam's relays
 /// </summary>
 /// <remarks>
-/// Steam knows an owner of the lobby and nothing of a host. The host marks itself in the lobby, which is how new players find it. Players
-/// who already are in the session connect to the next host by its Steam id. Only the owner can change the lobby, and when the host leaves
-/// Steam gives it to any member, so if that is not the next host they pass it on, see <see cref="KeepOwner"/>.
+/// Steam knows an owner of the lobby and nothing of a host. The host owns the lobby and writes its name in it, which is how new players
+/// find it. Nobody else can do that, so no other member can pretend to be the host. Players who already are in the session connect to the
+/// next host by its Steam id. When the host leaves Steam gives the lobby to any member, so if that is not the next host they pass it on,
+/// see <see cref="KeepOwner"/>.
 /// Everything here runs on the game thread.
 /// </remarks>
 internal sealed class SteamLink : INetworkLink, ISteamSocketEvents
@@ -171,6 +172,16 @@ internal sealed class SteamLink : INetworkLink, ISteamSocketEvents
   private long _nextOwnerCheck;
 
   /// <summary>
+  /// Host only: who gets the lobby, 0 when this host is not leaving
+  /// </summary>
+  private ulong _next;
+
+  /// <summary>
+  /// Client only: how often the lobby was passed on without knowing who hosts
+  /// </summary>
+  private int _passes;
+
+  /// <summary>
   /// Host only: what the game wants the lobby to be, null when it can stay as it is
   /// </summary>
   private bool? _joinable;
@@ -316,6 +327,20 @@ internal sealed class SteamLink : INetworkLink, ISteamSocketEvents
     => _connections.TryGetValue(connection, out var found) ? found.User.ToString(CultureInfo.InvariantCulture) : null;
 
   /// <inheritdoc />
+  public string GetSource(int connection) => GetAddress(connection) ?? string.Empty; // Steam proves who it is
+
+  /// <inheritdoc />
+  public void HandOver(int connection)
+  {
+    if (!_connections.TryGetValue(connection, out var found))
+      return;
+    _next = found.User;
+    _nextOwnerCheck = 0;
+    if (!_isSilent && _session.IsReady)
+      KeepOwner(_time.GetTimestamp());
+  }
+
+  /// <inheritdoc />
   public string MoveTo(string address)
   {
     // Without a next host this waits until the session gives up
@@ -371,7 +396,8 @@ internal sealed class SteamLink : INetworkLink, ISteamSocketEvents
       Fail(SessionReason.Unavailable);
       return;
     }
-    _lobbies.SetHostTurn(_lobby, _lobbies.GetMembers(_lobby).Select(x => x.HostTurn).DefaultIfEmpty().Max() + 1);
+    if (_lobbies.GetOwner(_lobby) == _session.UserId.Value)
+      _lobbies.SetHost(_lobby, _session.UserId.Value); // Otherwise once it is ours, see KeepOwner
     _events.Started(LobbyAddress);
   }
 
@@ -399,7 +425,7 @@ internal sealed class SteamLink : INetworkLink, ISteamSocketEvents
       return;
     var members = _lobbies.GetMembers(_lobby);
     foreach (var (handle, (user, deadline)) in _held)
-      if (members.Any(x => x.Id == user))
+      if (members.Contains(user))
       {
         _held.Remove(handle);
         if (_sockets.Accept(handle))
@@ -473,11 +499,11 @@ internal sealed class SteamLink : INetworkLink, ISteamSocketEvents
   /// </summary>
   private ulong FindHost()
   {
-    var members = _lobbies.GetMembers(_lobby);
-    var host = members.MaxBy(x => x.HostTurn);
-    if (host.HostTurn > 0)
-      return host.Id;
-    if (members.Length == 1)
+    // After a change of host they are different for a moment, and then it is not known who is right
+    var host = _lobbies.GetHost(_lobby);
+    if (host != 0 && host == _lobbies.GetOwner(_lobby))
+      return host;
+    if (_lobbies.GetMembers(_lobby).Length == 1)
       Fail(SessionReason.NotFound); // Everyone left just now
     return 0;
   }
@@ -492,15 +518,38 @@ internal sealed class SteamLink : INetworkLink, ISteamSocketEvents
     if (_lobbies.GetOwner(_lobby) != self)
       return;
 
-    if (_listener != null)
+    if (_next != 0)
     {
+      // Nobody hosts for a moment. That also tells the next host to keep the lobby
+      if (_lobbies.GetMembers(_lobby).Contains(_next))
+      {
+        _lobbies.SetHost(_lobby, 0);
+        PassOn(_next);
+      }
+    }
+    else if (_listener != null)
+    {
+      if (_lobbies.GetHost(_lobby) != self)
+        _lobbies.SetHost(_lobby, self);
       if (_joinable is { } joinable)
         _lobbies.SetJoinable(_lobby, joinable);
       _joinable = null;
     }
-    else if (_host != 0 && _host != self && _lobbies.GetMembers(_lobby).Any(x => x.Id == _host))
+    else if (_host != 0)
     {
-      _lobbies.SetOwner(_lobby, _host);
+      var isForUs = _movingTo == 0 && _lobbies.GetHost(_lobby) == 0; // From the host, who is leaving
+      if (!isForUs && _host != self && _lobbies.GetMembers(_lobby).Contains(_host))
+        PassOn(_host);
+    }
+    else if (_isSeeking && _lobbies.GetMembers(_lobby).Where(x => x != self).ToArray() is { Length: > 0 } others)
+    {
+      // Got it while joining, from a host who just left. One of the others knows who is next, and only the owner can tell
+      PassOn(others[_passes++ % others.Length]);
+    }
+
+    void PassOn(ulong user)
+    {
+      _lobbies.SetOwner(_lobby, user);
       _nextOwnerCheck = now + Ticks(OwnerTime);
     }
   }

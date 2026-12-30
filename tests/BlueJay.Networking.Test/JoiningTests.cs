@@ -211,6 +211,56 @@ public class JoiningTests : NetworkTests
     Assert.Equal(8, raw.Count(x => x.Ended == null));
   }
 
+#if !REAL_NETWORK // Everyone is on this computer there
+  [Fact]
+  public void OneComputerCannotKeepOthersOut()
+  {
+    using var world = NewWorld();
+    var host = world.Host();
+    var raw = Enumerable.Range(0, 20).Select(_ => world.Raw().Events).ToArray();
+    world.Network.Links.ForEach(x => x.Source = "attacker");
+    world.Frames();
+    Assert.Equal(8, raw.Count(x => x.Ended == null));
+
+    // Connects from somewhere else, while the attacker goes on
+    var events = new RawEvents();
+    var link = new TestLink(world.Network, events) { Source = "Ann" };
+    link.Connect(host.Connector.Last!);
+    link.Send(1, new PacketWriter().Start(PacketKind.Hello).Bytes("BJNT"u8).Byte(1).Text("game").Text("1").Text("Ann").Packet, Delivery.Reliable);
+    for (var i = 0; i < 20; ++i)
+      new TestLink(world.Network, new RawEvents()) { Source = "attacker" }.Connect(host.Connector.Last!);
+    world.Frames();
+    Assert.Null(events.Ended);
+    Assert.Equal(["Host", "Ann"], host.Names);
+  }
+#endif
+
+#if !STEAM_NETWORK // Everyone is someone else there
+  [Fact]
+  public void ManyWhoAreRefusedDoNotWait()
+  {
+    using var world = NewWorld();
+    world.Host();
+    var raw = Enumerable.Range(0, 20).Select(_ =>
+    {
+      var (link, events) = world.Raw();
+      link.Send(1, new PacketWriter().Start(PacketKind.Hello).Bytes("BJNT"u8).Byte(99).Packet, Delivery.Reliable);
+      world.Frames();
+      return events;
+    }).ToArray();
+    Assert.Equal(8, raw.Count(x => x.Ended == null)); // Never answer the goodbye
+    Assert.Equal(12, raw.Count(x => x.Ended == SessionReason.WrongVersion));
+  }
+#endif
+
+  [Theory]
+  [InlineData("A\u202Enn\u2066", "Ann")] // Turns around what comes after it
+  [InlineData("A\u200Bn\u2028n\uFEFF", "Ann")]
+  [InlineData("\u200D \u200C\u2003", "Player")]
+  [InlineData("👩\u200D🚀", "👩\u200D🚀")]
+  [InlineData("Żółć 漢字", "Żółć 漢字")]
+  public void NamesCannotHideOrTurnText(string name, string clean) => Assert.Equal(clean, NetworkSession.CleanName(name));
+
   [Fact]
   public void AnotherProtocolVersionIsTold()
   {

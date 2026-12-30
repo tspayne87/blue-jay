@@ -1,3 +1,4 @@
+using System.Globalization;
 using BlueJay.Networking.Connectors;
 using BlueJay.Networking.Events;
 
@@ -28,7 +29,7 @@ internal sealed partial class NetworkSession
   internal const int MaxTextLength = 128;
 
   /// <summary>
-  /// The most connections that may be waiting to say hello
+  /// The most connections that may be waiting to say hello, and the most from one source that may wait after they were refused
   /// </summary>
   private const int MaxPending = 8;
 
@@ -356,14 +357,16 @@ internal sealed partial class NetworkSession
       End(SessionReason.TimedOut);
     else if (_isMoving && now >= _moveDeadline)
       End(SessionReason.HostLeft);
+    else if (State == NetworkState.ChangingHost && !_isMoving && now >= _moveDeadline)
+      LoseHost(); // It said it is leaving, and then never did
     else if (_isMaybeCutOff && now >= _moveDeadline && _absent.Count > 0)
       End(SessionReason.TimedOut);
     if (State == NetworkState.Offline)
       return;
 
     // Removing from a dictionary while walking it is allowed
-    foreach (var (connection, deadline) in _pending)
-      if (now >= deadline)
+    foreach (var (connection, waiting) in _pending)
+      if (now >= waiting.Deadline)
       {
         _pending.Remove(connection);
         Close(connection, SessionReason.TimedOut);
@@ -381,19 +384,46 @@ internal sealed partial class NetworkSession
   /// <summary>
   /// Makes a name safe to show on one line
   /// </summary>
-  public static string CleanName(string name)
+  public static string CleanName(string name) => CleanText(name, NetworkLimits.MaxNameLength) is { Length: > 0 } clean ? clean : "Player";
+
+  /// <summary>
+  /// Makes text from another computer safe to show on one line: without line breaks, and without what turns the text around it
+  /// </summary>
+  /// <param name="text">The text</param>
+  /// <param name="length">The most characters to keep</param>
+  public static string CleanText(string text, int length)
   {
-    var clean = string.Concat(name.Where(x => !char.IsControl(x))).Trim();
-    if (clean.Length > NetworkLimits.MaxNameLength)
-    {
-      // Not between the two halves of an emoji
-      var length = NetworkLimits.MaxNameLength;
-      if (char.IsHighSurrogate(clean[length - 1]))
-        --length;
-      clean = clean[..length].Trim();
-    }
-    return clean.Length == 0 ? "Player" : clean;
+    var clean = string.Concat(text.Where(IsVisible));
+    clean = TrimEnds(clean);
+    if (clean.Length <= length)
+      return clean;
+
+    // Not between the two halves of an emoji
+    if (char.IsHighSurrogate(clean[length - 1]))
+      --length;
+    return TrimEnds(clean[..length]);
   }
+
+  /// <summary>
+  /// Takes spaces off both ends, and what joins letters or emojis, as nobody would see a name of only those
+  /// </summary>
+  private static string TrimEnds(string text)
+  {
+    var (start, end) = (0, text.Length);
+    while (start < end && IsEmpty(text[start]))
+      ++start;
+    while (end > start && IsEmpty(text[end - 1]))
+      --end;
+    return text[start..end];
+
+    static bool IsEmpty(char letter) => char.IsWhiteSpace(letter) || letter is '\u200c' or '\u200d';
+  }
+
+  /// <summary>
+  /// If a character belongs in a name
+  /// </summary>
+  private static bool IsVisible(char letter) => letter is '\u200c' or '\u200d' || char.GetUnicodeCategory(letter)
+    is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator);
 
   /// <summary>
   /// Opens the link

@@ -53,10 +53,20 @@ What the game has to do:
 ## Problems
 Nothing throws for network problems. A reliable message arrives, or the connection ends. A packet that makes no sense ends the connection of its sender. A message that cannot be read, or that its sender may not send, is dropped and reported as `NetworkErrorEvent`.
 
+## Hostile players
+Everything from another computer can be made up. Limits have to hold for a changed game too, so when adding something that waits, keeps or repeats, give it one.
+
+- At most 8 connections wait to say hello. When there are more, the source with the most of them loses its oldest.
+- While a host leaves, each player has an equal part of `MaxWaitingBytes` for requests to the next host, who checks the total. A host that says it leaves and does not is left after 10 seconds.
+- Names of players and sessions go through `CleanText`.
+- What the game has to do, and what nobody prevents, is in the docs under "Playing Safely Online".
+
 ## Connectors
 A connector is its own package and implements `INetworkConnector` and `INetworkLink`. It only moves bytes: players, joining, limits and saying goodbye are the same for all of them and live in the core.
 
-For changing hosts a link also says where a client could be reached (`GetAddress`), connects to another host and keeps trying (`MoveTo`), and turns from a client into a host (`TakeOver`). `MoveTo` returns the address others can join with from then on.
+A link also says who is behind a connection (`GetSource`), so one computer cannot take all the places for joining.
+
+For changing hosts a link says where a client could be reached (`GetAddress`), prepares for the next host when this one leaves (`HandOver`), connects to another host and keeps trying (`MoveTo`), and turns from a client into a host (`TakeOver`). `MoveTo` returns the address others can join with from then on.
 
 ## Finding sessions
 `INetworkDirectory` is for finding a session and being invited. A connector takes part by also implementing `INetworkSearch` or `INetworkInvites`, which so far only Steam does.
@@ -74,6 +84,7 @@ For changing hosts a link also says where a client could be reached (`GetAddress
 - Windows can ask about the firewall, also on clients, as any of them can become the host.
 - Playing over the internet needs the host to forward the port. Changing hosts often does not work there, as the next host's router blocks the others. Those players end with `HostLeft`.
 - Nothing is encrypted.
+- The next host's addresses come from the host and from that player, who could name any computer. The host only passes on private addresses besides the one it sees, and clients leave out what cannot be right (`UdpAddress.Reachable`). A client tells its own addresses in the first message, not in the request to connect, so only a host that answered gets them.
 - LiteNetLib calls back from its own threads, sometimes holding its own locks. `LiteNetLink` therefore never calls into it while holding its lock.
 
 The core's tests run a second and third time over real connections on one computer, in `BlueJay.Networking.LiteNetLib.Test`: once as they are, and once with lost and late packets.
@@ -82,8 +93,8 @@ The core's tests run a second and third time over real connections on one comput
 `AddSteamNetworking()` adds the connector `steam`, next to `AddBlueJaySteam`. In each view add `SteamSystem` before `NetworkSystem`. An address is the id of a Steam lobby.
 
 - **Lobby.** Everyone in the session is in one lobby, at most 250 players. Clients connect to the host over Steam's relays, so nobody forwards ports or sees an IP address. The host only lets in who is in the lobby, and Steam proves who that is.
-- **Who hosts.** Steam knows an owner of a lobby, not a host. The host marks itself in its member data with a number higher than every host before, as one that vanished can stay in the lobby for a while. New players connect to the highest number.
-- **Changing hosts.** The lobby stays, so the address and invites keep working. The next host is the one the core chose. Only the owner can change a lobby, and Steam gives it to any member when the owner leaves, so that player passes it on to the host.
+- **Who hosts.** Steam knows an owner of a lobby, not a host. The host owns the lobby and writes its id in the lobby's data, which only the owner can do. New players connect to it when both are the same player, so no other member can pretend to host. After a crash that takes until Steam notices and the lobby was passed on.
+- **Changing hosts.** The lobby stays, so the address and invites keep working. The next host is the one the core chose. Only the owner can change a lobby, so a host that leaves gives it to the next one first. After a crash Steam gives it to any member, who passes it on. A hostile one could keep it, which only affects new players.
 - **Full or not joinable.** Steam itself refuses then. A lobby that is not joinable gives `NotAllowed`, not `NotJoinable`.
 - **Search** finds public lobbies with room, of the same `GameId` and `GameVersion`, anywhere in the world.
 - **Callbacks.** `SteamSystem` runs them. When it did not, such as while the game closes, the link does. Steam events from then wait for the next view with `SteamSystem`.
